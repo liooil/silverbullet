@@ -117,7 +117,10 @@ pub fn validate(
             }
         }
         for member in space.members.keys() {
-            if !known_users.contains(member) {
+            // In proxy-auth mode Authentik is the identity source of record:
+            // members are Authentik usernames and need not exist in users.json
+            // (which is absent entirely). Skip the existence check.
+            if !known_users.contains(member) && !crate::auth::proxy_auth_enabled() {
                 err(
                     &mut errors,
                     format!("{id}.members"),

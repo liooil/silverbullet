@@ -16,7 +16,7 @@ use crate::auth::{
     headless_cookie_name, AuthConfig, Authenticator, HeadlessTokenAuthorizer, JwtAuthorizer,
     LockoutTimer, LoginManager, RequestAuthorizer,
 };
-use crate::multi::access::{SessionPolicy, SpaceUsersAuth, UserTokenAuthorizer};
+use crate::multi::access::SessionPolicy;
 use crate::multi::config::{Binding, SpaceConfig};
 use crate::multi::users::UserStore;
 use crate::multi::validate::normalize_prefix;
@@ -369,49 +369,17 @@ fn try_build_state(
             build_env_style_auth(id, &folder, prefix, config, &headless_token)?
         }
         InstanceAuth::Accounts { .. } if config.public => (None, None),
-        InstanceAuth::Accounts {
-            users: store,
-            authenticator,
-            session,
-        } => {
+        InstanceAuth::Accounts { .. } => {
+            // Proxy-auth mode: Authentik (via the Traefik layer) is the
+            // identity source; the space's `members` list decides access.
+            // No SB login flow (`users.json`) is involved.
             let members: BTreeSet<String> = config.members.keys().cloned().collect();
-            let jwt: Box<dyn RequestAuthorizer> = Box::new(JwtAuthorizer::with_filter(
-                authenticator.clone(),
-                String::new(),
-                String::new(),
-                member_claims_filter(store.clone(), members.clone()),
-            ));
-            let tokens: Box<dyn RequestAuthorizer> = Box::new(UserTokenAuthorizer::new(
-                jwt,
-                store.clone(),
-                member_name_filter(store.clone(), members.clone()),
-            ));
-            let authorizer: Arc<dyn RequestAuthorizer> = Arc::new(HeadlessTokenAuthorizer::new(
-                tokens,
-                headless_cookie_name(id),
-                headless_token.clone(),
-            ));
-            let verifier = Arc::new(SpaceUsersAuth {
-                store: store.clone(),
-                members,
-            });
-            let version_store = store.clone();
-            let login = Arc::new(
-                LoginManager::new(
-                    authenticator.clone(),
-                    verifier,
-                    session.remember_me_hours,
-                    session.lockout(),
-                    prefix.to_string(),
-                )
-                .with_credential_version(Arc::new(move |username| {
-                    version_store
-                        .credential_version(username)
-                        .unwrap_or_default()
-                }))
-                .with_server_wide_session(),
-            );
-            (Some(authorizer), Some(login))
+            (
+                Some(Arc::new(crate::auth::ProxyMembersAuthorizer::new(
+                    members,
+                ))),
+                None,
+            )
         }
     };
 
