@@ -3,6 +3,7 @@
 //! `/.spaces` surface (see `space_index`), which owns the session. Sessions use
 //! the same host-wide account cookie as every prefix-bound space.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::{Path as AxumPath, Request, State};
@@ -44,6 +45,24 @@ impl AdminState {
         authenticator: Arc<Authenticator>,
         runtime_availability: crate::runtime::RuntimeAvailability,
     ) -> Self {
+        // Proxy-auth mode: Authentik is the identity source; administrators
+        // come from SB_PROXY_ADMINS (members set is empty here — the admin
+        // API is admin-only, not space-member scoped).
+        if crate::auth::proxy_auth_enabled() {
+            let authorizer: Arc<dyn RequestAuthorizer> =
+                Arc::new(crate::auth::ProxyMembersAuthorizer::new(
+                    BTreeSet::new(),
+                ));
+            let account_authorizer: Arc<dyn RequestAuthorizer> =
+                Arc::new(crate::auth::AnyProxyIdentityAuthorizer);
+            return Self {
+                manager,
+                authorizer,
+                account_authorizer,
+                users,
+                runtime_availability,
+            };
+        }
         let is_admin_token = {
             let store = users.clone();
             move |u: &str| store.is_admin(u)

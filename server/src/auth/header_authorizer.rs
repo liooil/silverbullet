@@ -37,6 +37,21 @@ fn admins_from_env() -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
+/// Is this username an administrator per `SB_PROXY_ADMINS`?
+pub fn proxy_is_admin(username: &str) -> bool {
+    admins_from_env().contains(username)
+}
+
+/// Extract the verified identity from the trusted proxy header.
+pub fn proxy_identity(ctx: &AuthContext) -> Option<String> {
+    let header = identity_header();
+    ctx.headers
+        .get(header.as_str())
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
 /// Authorizes a single space's requests: the identity header must be present
 /// and the username must be an admin or a member of this space.
 pub struct ProxyMembersAuthorizer {
@@ -59,12 +74,7 @@ impl ProxyMembersAuthorizer {
 
 impl RequestAuthorizer for ProxyMembersAuthorizer {
     fn authorize(&self, ctx: &AuthContext) -> Option<AuthOutcome> {
-        let username = ctx
-            .headers
-            .get(self.header_name.as_str())
-            .and_then(|v| v.to_str().ok())
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())?;
+        let username = proxy_identity(ctx)?;
         if self.admins.contains(&username) || self.members.contains(&username) {
             Some(AuthOutcome {
                 username: Some(username),
@@ -72,6 +82,19 @@ impl RequestAuthorizer for ProxyMembersAuthorizer {
         } else {
             None
         }
+    }
+}
+
+/// Accepts any request carrying the trusted proxy identity (i.e. authenticated
+/// by the proxy), without member filtering. Used to distinguish 401 (no
+/// identity at all) from 403 (signed in but not permitted).
+pub struct AnyProxyIdentityAuthorizer;
+
+impl RequestAuthorizer for AnyProxyIdentityAuthorizer {
+    fn authorize(&self, ctx: &AuthContext) -> Option<AuthOutcome> {
+        proxy_identity(ctx).map(|username| AuthOutcome {
+            username: Some(username),
+        })
     }
 }
 

@@ -149,6 +149,17 @@ async fn handle_logout(headers: HeaderMap) -> Response {
 }
 
 fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<String> {
+    if crate::auth::proxy_auth_enabled() {
+        // Proxy-auth mode: Authentik (via the Traefik layer) is the identity
+        // source; there is no SB session cookie to verify.
+        let ctx = crate::auth::AuthContext {
+            method: &axum::http::Method::GET,
+            path: "",
+            query: None,
+            headers,
+        };
+        return crate::auth::proxy_identity(&ctx);
+    }
     let name = scoped_auth_cookie_name(&request_host(headers), "");
     let token = cookie_value(headers, &name)?;
     let claims = state.authenticator.verify_jwt(&token).ok()?;
@@ -229,7 +240,11 @@ async fn handle_list(State(state): State<Arc<SpaceIndexState>>, headers: HeaderM
     let Some(username) = current_username(&state, &headers) else {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
-    let admin = state.users.is_admin(&username);
+    let admin = if crate::auth::proxy_auth_enabled() {
+        crate::auth::proxy_is_admin(&username)
+    } else {
+        state.users.is_admin(&username)
+    };
     Json(state.manager.list_accessible(&username, admin)).into_response()
 }
 

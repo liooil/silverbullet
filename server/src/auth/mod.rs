@@ -23,7 +23,10 @@ pub use cookie::{
     CookieOptions,
 };
 pub use headless_token::{headless_cookie_name, HeadlessTokenAuthorizer};
-pub use header_authorizer::{proxy_auth_enabled, ProxyMembersAuthorizer};
+pub use header_authorizer::{
+    proxy_auth_enabled, proxy_identity, proxy_is_admin, AnyProxyIdentityAuthorizer,
+    ProxyMembersAuthorizer,
+};
 pub use identity::{clean_email, clean_full_name, username_only, IdentityResolver, UserProfile};
 pub use jwt_authorizer::JwtAuthorizer;
 pub use lockout::LockoutTimer;
