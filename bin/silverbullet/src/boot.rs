@@ -171,9 +171,11 @@ pub fn detect(
         // In proxy-auth mode (SB_TRUSTED_PROXY_AUTH=1) Authentik is the
         // identity source; users.json is neither required nor checked.
         match silverbullet_server::multi::users::UsersConfig::load(&folder.join("users.json"))? {
-            None if silverbullet_server::auth::proxy_auth_enabled() => {
+            None if silverbullet_server::auth::proxy_auth_enabled()
+                || silverbullet_server::auth::oidc_enabled() =>
+            {
                 tracing::info!(
-                    "boot mode: multi-space (spaces.json present, proxy auth — users.json not needed)"
+                    "boot mode: multi-space (spaces.json present, external auth — users.json not needed)"
                 );
                 return Ok(BootMode::Multi);
             }
@@ -184,9 +186,11 @@ pub fn detect(
                 return Ok(BootMode::Setup);
             }
             Some(cfg) if !cfg.users.values().any(|u| u.admin) => {
-                if silverbullet_server::auth::proxy_auth_enabled() {
+                if silverbullet_server::auth::proxy_auth_enabled()
+                    || silverbullet_server::auth::oidc_enabled()
+                {
                     tracing::info!(
-                        "boot mode: multi-space (spaces.json present, proxy auth — admin flag ignored)"
+                        "boot mode: multi-space (spaces.json present, external auth — admin flag ignored)"
                     );
                     return Ok(BootMode::Multi);
                 }

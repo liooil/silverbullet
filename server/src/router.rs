@@ -65,7 +65,16 @@ async fn require_authorization(
             // The client's boot code follows this `Location` to the login page;
             // all protected routes are `/.`-prefixed, hence the
             // 401-with-Location branch.
-            let location = format!("{}/.auth", state.host_url_prefix);
+            let location = if state.oidc.is_some() {
+                let mut return_to = format!("{}{}", state.host_url_prefix, req.uri().path());
+                if let Some(query) = req.uri().query() {
+                    return_to.push('?');
+                    return_to.push_str(query);
+                }
+                crate::auth::oidc::login_location(&state.host_url_prefix, &return_to)
+            } else {
+                format!("{}/.auth", state.host_url_prefix)
+            };
             (
                 axum::http::StatusCode::UNAUTHORIZED,
                 [(axum::http::header::LOCATION, location)],
@@ -157,15 +166,29 @@ pub fn build_router(state: Arc<ServerState>) -> Router {
         ));
 
     // Open: liveness + the SPA shell/assets must always load.
-    let open = Router::new()
+    let mut open = Router::new()
         .route("/.ping", get(control::handle_ping))
         .route("/.client/manifest.json", get(control::handle_manifest))
         .route(
             "/.auth",
             get(crate::handlers::auth::handle_auth_get)
                 .post(crate::handlers::auth::handle_auth_post),
-        )
-        .route("/.logout", get(crate::handlers::auth::handle_logout));
+        );
+
+    // Keep OIDC entirely additive: without OIDC configuration these paths
+    // retain the same SPA-fallback behavior they had before.
+    if state.oidc.is_some() {
+        open = open
+            .route("/.auth/oidc/login", get(crate::auth::oidc::handle_login))
+            .route(
+                "/.auth/oidc/callback",
+                get(crate::auth::oidc::handle_callback),
+            )
+            .route("/.auth/oidc/logout", get(crate::auth::oidc::handle_logout))
+            .route("/.logout", get(crate::auth::oidc::handle_logout));
+    } else {
+        open = open.route("/.logout", get(crate::handlers::auth::handle_logout));
+    }
 
     open.merge(protected)
         .fallback(get(bundle::handle_client_bundle))
@@ -269,6 +292,41 @@ mod auth_tests {
     async fn unauthorized_protected_route_is_401() {
         let st = state_with(Some(Arc::new(Always(false))));
         assert_eq!(status(st, "/.config").await, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn oidc_unauthorized_response_points_to_oidc_login_with_return_path() {
+        let mut state = test_state();
+        state.authorizer = Some(Arc::new(Always(false)));
+        state.host_url_prefix = "/work".to_string();
+        let authenticator = Arc::new(crate::auth::Authenticator::from_secret_bytes(
+            vec![2; 32],
+            "test".into(),
+        ));
+        state.oidc = Some(Arc::new(crate::auth::OidcClient::new(
+            crate::auth::OidcConfig {
+                issuer: "https://id.example/application/o/wiki/".into(),
+                client_id: "silverbullet".into(),
+                client_secret: "secret".into(),
+                redirect_uri: "https://wiki.example/.auth/oidc/callback".into(),
+            },
+            authenticator,
+        )));
+
+        let response = crate::build_router(Arc::new(state))
+            .oneshot(
+                Request::builder()
+                    .uri("/.config?mode=edit")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            response.headers().get("location").unwrap(),
+            "/work/.auth/oidc/login?return_to=%2Fwork%2F%2Econfig%3Fmode%3Dedit"
+        );
     }
 
     #[tokio::test]

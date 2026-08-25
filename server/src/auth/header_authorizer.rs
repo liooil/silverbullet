@@ -18,7 +18,11 @@ const DEFAULT_HEADER: &str = "X-Authentik-Username";
 
 /// Whether proxy-header auth is enabled (`SB_TRUSTED_PROXY_AUTH=1`).
 pub fn proxy_auth_enabled() -> bool {
-    std::env::var("SB_TRUSTED_PROXY_AUTH").as_deref() == Ok("1")
+    proxy_auth_value_enabled(std::env::var("SB_TRUSTED_PROXY_AUTH").ok().as_deref())
+}
+
+fn proxy_auth_value_enabled(value: Option<&str>) -> bool {
+    value == Some("1")
 }
 
 fn identity_header() -> String {
@@ -55,7 +59,6 @@ pub fn proxy_identity(ctx: &AuthContext) -> Option<String> {
 /// Authorizes a single space's requests: the identity header must be present
 /// and the username must be an admin or a member of this space.
 pub struct ProxyMembersAuthorizer {
-    header_name: String,
     members: BTreeSet<String>,
     admins: BTreeSet<String>,
 }
@@ -65,7 +68,6 @@ impl ProxyMembersAuthorizer {
     /// `spaces.json` configuration, admins from `SB_PROXY_ADMINS`.
     pub fn new(members: BTreeSet<String>) -> Self {
         Self {
-            header_name: identity_header(),
             members,
             admins: admins_from_env(),
         }
@@ -105,7 +107,6 @@ mod tests {
 
     fn authz(members: &[&str]) -> ProxyMembersAuthorizer {
         ProxyMembersAuthorizer {
-            header_name: "X-Authentik-Username".into(),
             members: members.iter().map(|s| s.to_string()).collect(),
             admins: BTreeSet::new(),
         }
@@ -152,10 +153,8 @@ mod tests {
 
     #[test]
     fn proxy_auth_enabled_flag() {
-        std::env::set_var("SB_TRUSTED_PROXY_AUTH", "1");
-        assert!(proxy_auth_enabled());
-        std::env::set_var("SB_TRUSTED_PROXY_AUTH", "0");
-        assert!(!proxy_auth_enabled());
-        std::env::remove_var("SB_TRUSTED_PROXY_AUTH");
+        assert!(proxy_auth_value_enabled(Some("1")));
+        assert!(!proxy_auth_value_enabled(Some("0")));
+        assert!(!proxy_auth_value_enabled(None));
     }
 }

@@ -64,10 +64,10 @@ pub async fn build_multi_stack(
 
     let store = match UserStore::open(&root)? {
         Some(store) => store,
-        None if silverbullet_server::auth::proxy_auth_enabled() => {
-            tracing::info!(
-                "no users.json (proxy-auth mode): Authentik is the identity source"
-            );
+        None if silverbullet_server::auth::proxy_auth_enabled()
+            || silverbullet_server::auth::oidc_enabled() =>
+        {
+            tracing::info!("no users.json (external auth mode): Authentik is the identity source");
             UserStore::empty(&root)?
         }
         None => {

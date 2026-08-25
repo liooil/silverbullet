@@ -45,14 +45,40 @@ impl AdminState {
         authenticator: Arc<Authenticator>,
         runtime_availability: crate::runtime::RuntimeAvailability,
     ) -> Self {
+        // OIDC wins over trusted-header mode. Both gates read the host-wide SB
+        // session cookie; the stricter one additionally applies the external
+        // administrator list from SB_PROXY_ADMINS.
+        if crate::auth::oidc_enabled() {
+            let authorizer: Arc<dyn RequestAuthorizer> = Arc::new(JwtAuthorizer::with_filter(
+                authenticator.clone(),
+                String::new(),
+                String::new(),
+                Box::new(|claims| {
+                    claims.credential_version.is_none()
+                        && crate::auth::proxy_is_admin(&claims.username)
+                }),
+            ));
+            let account_authorizer: Arc<dyn RequestAuthorizer> =
+                Arc::new(JwtAuthorizer::with_filter(
+                    authenticator,
+                    String::new(),
+                    String::new(),
+                    Box::new(|claims| claims.credential_version.is_none()),
+                ));
+            return Self {
+                manager,
+                authorizer,
+                account_authorizer,
+                users,
+                runtime_availability,
+            };
+        }
         // Proxy-auth mode: Authentik is the identity source; administrators
         // come from SB_PROXY_ADMINS (members set is empty here — the admin
         // API is admin-only, not space-member scoped).
         if crate::auth::proxy_auth_enabled() {
             let authorizer: Arc<dyn RequestAuthorizer> =
-                Arc::new(crate::auth::ProxyMembersAuthorizer::new(
-                    BTreeSet::new(),
-                ));
+                Arc::new(crate::auth::ProxyMembersAuthorizer::new(BTreeSet::new()));
             let account_authorizer: Arc<dyn RequestAuthorizer> =
                 Arc::new(crate::auth::AnyProxyIdentityAuthorizer);
             return Self {
@@ -730,7 +756,7 @@ mod tests {
     }
 
     #[test]
-    fn admin_and_spaces_share_one_authenticator() {
+    fn proxy_spaces_do_not_retain_the_session_authenticator() {
         use crate::multi::config::{Binding, SpaceConfig};
         use crate::multi::instance::{build_instance, InstanceStatus};
 
@@ -741,8 +767,8 @@ mod tests {
             .unwrap();
         let authenticator = test_authenticator();
 
-        // The admin surface persists its signing secret to the *admin* file
-        // under the data root.
+        // Constructing the admin gate does not leave a state alive here, and
+        // proxy-auth spaces read identity from a trusted request header.
         let manager = MultiManager::boot(
             dir.path().to_path_buf(),
             deps(dir.path(), users.clone(), authenticator.clone()),
@@ -756,8 +782,7 @@ mod tests {
             crate::runtime::RuntimeAvailability::Available,
         );
 
-        // A private (users-backed) space whose folder resolves to the data
-        // root persists its own secret to the *space* file in that same dir.
+        // A private proxy-auth space likewise needs no local session verifier.
         let cfg = SpaceConfig {
             name: "Root".into(),
             folder: dir.path().to_str().unwrap().to_string(),
@@ -787,7 +812,7 @@ mod tests {
             inst.status
         );
 
-        assert!(Arc::strong_count(&authenticator) > 1);
+        assert_eq!(Arc::strong_count(&authenticator), 1);
     }
 
     #[tokio::test]

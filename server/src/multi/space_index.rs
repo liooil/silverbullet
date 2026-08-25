@@ -33,6 +33,8 @@ pub struct SpaceIndexState {
     authenticator: Arc<Authenticator>,
     users: Arc<UserStore>,
     client_bundle: Box<dyn SpacePrimitives>,
+    oidc_enabled: bool,
+    proxy_auth_enabled: bool,
 }
 
 impl SpaceIndexState {
@@ -79,6 +81,8 @@ impl SpaceIndexState {
             authenticator,
             users,
             client_bundle,
+            oidc_enabled: crate::auth::oidc_enabled(),
+            proxy_auth_enabled: crate::auth::proxy_auth_enabled(),
         }
     }
 }
@@ -149,7 +153,19 @@ async fn handle_logout(headers: HeaderMap) -> Response {
 }
 
 fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<String> {
-    if crate::auth::proxy_auth_enabled() {
+    if state.oidc_enabled {
+        // OIDC authenticates externally, then mints a normal host-wide SB
+        // session. Versionless claims identify that flow; password sessions
+        // remain versioned and continue to use the users.json branch below.
+        let name = scoped_auth_cookie_name(&request_host(headers), "");
+        let token = cookie_value(headers, &name)?;
+        let claims = state.authenticator.verify_jwt(&token).ok()?;
+        return claims
+            .credential_version
+            .is_none()
+            .then_some(claims.username);
+    }
+    if state.proxy_auth_enabled {
         // Proxy-auth mode: Authentik (via the Traefik layer) is the identity
         // source; there is no SB session cookie to verify.
         let ctx = crate::auth::AuthContext {
@@ -169,6 +185,14 @@ fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<Stri
         .then_some(claims.username)
 }
 
+fn current_user_is_admin(state: &SpaceIndexState, username: &str) -> bool {
+    if state.oidc_enabled || state.proxy_auth_enabled {
+        crate::auth::proxy_is_admin(username)
+    } else {
+        state.users.is_admin(username)
+    }
+}
+
 /// Any *account* — not public. The client reads `admin` from here to decide
 /// whether to render the Users tab and edit affordances; that is a display
 /// hint only, since every admin route is gated server-side regardless.
@@ -176,7 +200,7 @@ async fn handle_session(State(state): State<Arc<SpaceIndexState>>, headers: Head
     let Some(username) = current_username(&state, &headers) else {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
-    let admin = state.users.is_admin(&username);
+    let admin = current_user_is_admin(&state, &username);
     Json(json!({ "username": username, "admin": admin })).into_response()
 }
 
@@ -199,7 +223,7 @@ async fn handle_get_profile(
     let profile = state.users.profile(&username).unwrap_or_default();
     Json(json!({
         "username": username,
-        "admin": state.users.is_admin(&username),
+        "admin": current_user_is_admin(&state, &username),
         "fullName": profile.full_name,
         "email": profile.email,
     }))
@@ -240,11 +264,7 @@ async fn handle_list(State(state): State<Arc<SpaceIndexState>>, headers: HeaderM
     let Some(username) = current_username(&state, &headers) else {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
-    let admin = if crate::auth::proxy_auth_enabled() {
-        crate::auth::proxy_is_admin(&username)
-    } else {
-        state.users.is_admin(&username)
-    };
+    let admin = current_user_is_admin(&state, &username);
     Json(state.manager.list_accessible(&username, admin)).into_response()
 }
 
