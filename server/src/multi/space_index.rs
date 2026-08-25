@@ -268,7 +268,27 @@ async fn handle_list(State(state): State<Arc<SpaceIndexState>>, headers: HeaderM
     Json(state.manager.list_accessible(&username, admin)).into_response()
 }
 
-async fn handle_shell(State(state): State<Arc<SpaceIndexState>>) -> Response {
+async fn handle_shell(
+    State(state): State<Arc<SpaceIndexState>>,
+    axum::extract::OriginalUri(uri): axum::extract::OriginalUri,
+    headers: HeaderMap,
+) -> Response {
+    // In OIDC mode the spaces manager is a logged-in surface: anonymous
+    // visitors are bounced to the OIDC login instead of being served the
+    // shell. Serving the shell would render the account/password form, which
+    // can never succeed — accounts live in Authentik, not users.json.
+    if state.oidc_enabled && current_username(&state, &headers).is_none() {
+        // `uri.path()` already includes the `/.spaces` prefix.
+        let encoded = percent_encoding::utf8_percent_encode(
+            uri.path(),
+            percent_encoding::NON_ALPHANUMERIC,
+        );
+        return (
+            StatusCode::FOUND,
+            [(header::LOCATION, format!("/.auth/oidc/login?return_to={encoded}"))],
+        )
+            .into_response();
+    }
     let bundle = state.clone();
     match run_blocking(move || bundle.client_bundle.read_file(".client/spaces.html")).await {
         Ok((data, _)) => ([(header::CONTENT_TYPE, "text/html")], data).into_response(),
