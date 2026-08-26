@@ -1,5 +1,5 @@
 import type { ComponentType } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Alert } from "@silverbulletmd/silverbullet/ui";
 import { api, formatApiError, getSession } from "../api.ts";
 import {
@@ -28,7 +28,11 @@ type Screen = { view: ComponentType<ScreenProps>; admin: boolean };
 // component unchanged. Keeping the components' own signatures means this table
 // adds indirection only where the route shape differs.
 const SpaceListScreen = ({ auth, onUnauthorized }: ScreenProps) => (
-  <SpaceList admin={auth.admin} onUnauthorized={onUnauthorized} />
+  <SpaceList
+    admin={auth.admin}
+    username={auth.username}
+    onUnauthorized={onUnauthorized}
+  />
 );
 const SpaceNewScreen = ({ onUnauthorized }: ScreenProps) => (
   <SpaceEditor onUnauthorized={onUnauthorized} />
@@ -82,6 +86,12 @@ const SCREENS: Record<SpacesRoute["screen"], Screen | undefined> = {
 export function App() {
   const [auth, setAuth] = useState<AuthState>({ phase: "loading" });
   const { route, navigate } = useSpacesRouter();
+  // OIDC deployments inject `data-oidc` into the shell; without a session we
+  // cannot learn the mode from the session endpoint, and it decides whether a
+  // 401 renders the read-only anonymous view or the account login form.
+  const oidcFromShell = useRef(
+    document.getElementById("root")?.dataset.oidc === "true",
+  ).current;
 
   // One delegated listener rather than a link component: every in-app link is
   // a real <a href> that works without JS, and this upgrades them in place.
@@ -111,6 +121,7 @@ export function App() {
       .catch((error: any) => {
         if (error.unauthorized) {
           if (route.screen === "login") setAuth({ phase: "login" });
+          else if (oidcFromShell) setAuth({ phase: "anonymous" });
           else location.replace(loginUrl());
         } else {
           setAuth({ phase: "error", message: formatApiError(error) });
@@ -133,6 +144,26 @@ export function App() {
           location.assign(next ?? spacesUrl("/"));
         }}
       />
+    );
+  }
+  if (auth.phase === "anonymous") {
+    // OIDC mode: no session, but the public space list is still readable.
+    // Editing anything requires signing in (every write is gated server-side).
+    return (
+      <div>
+        <div class="sb-spaces-header">
+          <div class="sb-spaces-header-left">
+            <strong class="sb-wordmark">SilverBullet</strong>
+          </div>
+          <a
+            class="sb-link-button sb-logout"
+            href="/.auth/oidc/login?return_to=/.spaces/"
+          >
+            Sign in
+          </a>
+        </div>
+        <SpaceList admin={false} readonly onUnauthorized={() => {}} />
+      </div>
     );
   }
 
@@ -210,7 +241,12 @@ export function App() {
       </div>
       {(() => {
         const screen = SCREENS[route.screen];
-        if (!screen || (screen.admin && !auth.admin)) {
+        // Non-admins may manage their own same-named space (per-user-space
+        // convention); everything else stays admin-only.
+        const canManage =
+          auth.admin ||
+          (route.screen === "space" && route.id === auth.username);
+        if (!screen || (screen.admin && !canManage)) {
           return (
             <div>
               <h1>Not found</h1>

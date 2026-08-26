@@ -289,18 +289,27 @@ impl MultiManager {
     }
 
     /// User-facing space list. Administrators can reach every space; ordinary
-    /// accounts see public spaces and spaces that explicitly list them as a
-    /// member. Computed from the live config on every request so access
-    /// changes take effect immediately.
+    /// accounts see public spaces, spaces that explicitly list them as a
+    /// member, and their own same-named space (`config.name == username`,
+    /// the per-user-space convention); anonymous callers see public spaces
+    /// only. Computed from the live config on every request so access changes
+    /// take effect immediately.
     ///
     /// Returns `VisibleSpace`, not the stored config — see that type.
-    pub fn list_accessible(&self, username: &str, admin: bool) -> Vec<VisibleSpace> {
+    pub fn list_accessible(&self, username: Option<&str>, admin: bool) -> Vec<VisibleSpace> {
         let inner = self.state.lock().unwrap();
         let mut out: Vec<VisibleSpace> = inner
             .instances
             .iter()
             .filter(|(_, inst)| {
-                admin || inst.config.public || inst.config.members.contains_key(username)
+                admin
+                    || inst.config.public
+                    || username
+                        .map(|user| {
+                            inst.config.members.contains_key(user)
+                                || inst.config.name == user
+                        })
+                        .unwrap_or(false)
             })
             .map(|(id, inst)| VisibleSpace {
                 id: id.clone(),
@@ -837,7 +846,7 @@ mod tests {
         cfg.members.insert("bob".into(), Default::default());
         m.create(cfg, true).unwrap();
 
-        let visible = m.list_accessible("bob", false);
+        let visible = m.list_accessible(Some("bob"), false);
         assert_eq!(visible.len(), 1);
         let json = serde_json::to_value(&visible[0]).unwrap();
         let obj = json.as_object().unwrap();
@@ -898,13 +907,13 @@ mod tests {
             n.sort();
             n
         };
-        assert_eq!(names(m.list_accessible("bob", false)), ["Bobs", "Public"]);
+        assert_eq!(names(m.list_accessible(Some("bob"), false)), ["Bobs", "Public"]);
         assert_eq!(
-            names(m.list_accessible("carol", false)),
+            names(m.list_accessible(Some("carol"), false)),
             ["Carols", "Public"]
         );
         assert_eq!(
-            names(m.list_accessible("admin", true)),
+            names(m.list_accessible(Some("admin"), true)),
             ["Bobs", "Carols", "Public"]
         );
     }
@@ -937,7 +946,7 @@ mod tests {
             m.create(cfg, true).unwrap();
         }
         let names: Vec<String> = m
-            .list_accessible("anyone", false)
+            .list_accessible(Some("anyone"), false)
             .into_iter()
             .map(|s| s.name)
             .collect();

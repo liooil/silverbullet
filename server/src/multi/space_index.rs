@@ -261,37 +261,39 @@ fn profile_error(message: String) -> Response {
 }
 
 async fn handle_list(State(state): State<Arc<SpaceIndexState>>, headers: HeaderMap) -> Response {
-    let Some(username) = current_username(&state, &headers) else {
-        return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
-    };
-    let admin = current_user_is_admin(&state, &username);
-    Json(state.manager.list_accessible(&username, admin)).into_response()
+    let username = current_username(&state, &headers);
+    let admin = username
+        .as_deref()
+        .map(|user| current_user_is_admin(&state, user))
+        .unwrap_or(false);
+    Json(state.manager.list_accessible(username.as_deref(), admin)).into_response()
 }
 
 async fn handle_shell(
     State(state): State<Arc<SpaceIndexState>>,
-    axum::extract::OriginalUri(uri): axum::extract::OriginalUri,
-    headers: HeaderMap,
+    axum::extract::OriginalUri(_uri): axum::extract::OriginalUri,
+    _headers: HeaderMap,
 ) -> Response {
-    // In OIDC mode the spaces manager is a logged-in surface: anonymous
-    // visitors are bounced to the OIDC login instead of being served the
-    // shell. Serving the shell would render the account/password form, which
-    // can never succeed — accounts live in Authentik, not users.json.
-    if state.oidc_enabled && current_username(&state, &headers).is_none() {
-        // `uri.path()` already includes the `/.spaces` prefix.
-        let encoded = percent_encoding::utf8_percent_encode(
-            uri.path(),
-            percent_encoding::NON_ALPHANUMERIC,
-        );
-        return (
-            StatusCode::FOUND,
-            [(header::LOCATION, format!("/.auth/oidc/login?return_to={encoded}"))],
-        )
-            .into_response();
-    }
+    // The shell is served to everyone — anonymous included. OIDC deployments
+    // have no usable account/password form (accounts live in Authentik), so
+    // the client renders a read-only space list with a sign-in button when
+    // its session request comes back 401; `data-oidc` tells it which mode it
+    // is in. Every data endpoint behind the shell still authorizes per
+    // request (anonymous writes are 401).
     let bundle = state.clone();
     match run_blocking(move || bundle.client_bundle.read_file(".client/spaces.html")).await {
-        Ok((data, _)) => ([(header::CONTENT_TYPE, "text/html")], data).into_response(),
+        Ok((data, _)) => {
+            let html = String::from_utf8_lossy(&data);
+            let html = if state.oidc_enabled {
+                html.replace(
+                    "<div id=\"root\">",
+                    "<div id=\"root\" data-oidc=\"true\">",
+                )
+            } else {
+                html.into_owned()
+            };
+            ([(header::CONTENT_TYPE, "text/html")], html).into_response()
+        }
         Err(_) => (
             StatusCode::NOT_FOUND,
             "Spaces UI not found in client bundle",
@@ -523,7 +525,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn shell_is_public_but_space_list_requires_a_session() {
+    async fn shell_is_public_and_anonymous_list_shows_public_spaces_only() {
         let (_dir, router) = setup();
         assert_eq!(
             send(
@@ -534,7 +536,9 @@ mod tests {
             .status(),
             StatusCode::OK
         );
-        assert_eq!(list(&router, None).await.status(), StatusCode::UNAUTHORIZED);
+        // Anonymous callers can read the public space list but nothing else.
+        let body = json_body(list(&router, None).await).await;
+        assert_eq!(space_names(&body), ["Public"]);
     }
 
     #[tokio::test]

@@ -9,13 +9,20 @@ import type { VisibleSpace } from "../types.ts";
  * The landing screen for *every* authenticated account, so it reads the
  * account-scoped `api/spaces` rather than the admin listing: an ordinary
  * member sees the spaces it may open, an admin additionally gets an Edit
- * control per row and the create button.
+ * control per row and the create button. Anonymous callers (OIDC mode) get a
+ * read-only list of public spaces.
  */
 export function SpaceList({
   admin,
+  username,
+  readonly = false,
   onUnauthorized,
 }: {
   admin: boolean;
+  /** Current username; used to show Edit on one's own same-named space. */
+  username?: string;
+  /** Anonymous view: no edit or create affordances at all. */
+  readonly?: boolean;
   onUnauthorized: () => void;
 }) {
   const [spaces, setSpaces] = useState<VisibleSpace[]>([]);
@@ -64,7 +71,7 @@ export function SpaceList({
               {bindingLabel(space.binding)}
             </a>
             <Badge class={space.state}>{space.state}</Badge>
-            {admin && (
+            {(admin || (!readonly && username === space.name)) && (
               <a
                 class="sb-button sb-space-edit"
                 href={spacesUrl(`/${encodeURIComponent(space.id)}`)}
@@ -75,12 +82,19 @@ export function SpaceList({
           </li>
         ))}
       </ul>
-      {loaded && admin && (
+      {loaded && admin && !readonly && (
         <div class="row">
           <a class="sb-button sb-button-primary" href={spacesUrl("/new")}>
             Create space
           </a>
         </div>
+      )}
+      {loaded && readonly && (
+        <p class="sb-help-text">
+          You're browsing anonymously —{" "}
+          <a href="/.auth/oidc/login?return_to=/.spaces/">sign in</a> to manage
+          spaces.
+        </p>
       )}
     </div>
   );

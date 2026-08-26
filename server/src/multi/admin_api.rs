@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::{Path as AxumPath, Request, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -15,7 +15,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::auth::{Authenticator, JwtAuthorizer, RequestAuthorizer};
+use crate::auth::{Authenticator, AuthContext, JwtAuthorizer, RequestAuthorizer};
 use crate::multi::access::UserTokenAuthorizer;
 use crate::multi::config::SpaceConfig;
 use crate::multi::manager::{ApiError, MultiManager};
@@ -36,6 +36,9 @@ pub struct AdminState {
     /// directory client is configured, user listing is served from it.
     pub oidc_enabled: bool,
     pub directory: Option<Arc<crate::auth::oidc_directory::OidcDirectory>>,
+    /// Retained so the admin gate can resolve the session username when
+    /// deciding whether a non-admin may manage their own same-named space.
+    pub authenticator: Arc<Authenticator>,
 }
 
 impl AdminState {
@@ -51,6 +54,9 @@ impl AdminState {
     ) -> Self {
         let oidc_enabled = crate::auth::oidc_enabled();
         let directory = crate::auth::oidc_directory::OidcDirectory::from_env().map(Arc::new);
+        // The authenticator is consumed by the authorizer constructors below;
+        // keep a copy for the gate's own session-username resolution.
+        let authenticator_for_state = authenticator.clone();
         // OIDC wins over trusted-header mode. Both gates read the host-wide SB
         // session cookie; the stricter one additionally applies the external
         // administrator list from SB_PROXY_ADMINS.
@@ -79,6 +85,7 @@ impl AdminState {
                 runtime_availability,
                 oidc_enabled: true,
                 directory: directory.clone(),
+                authenticator: authenticator_for_state.clone(),
             };
         }
         // Proxy-auth mode: Authentik is the identity source; administrators
@@ -97,6 +104,7 @@ impl AdminState {
                 runtime_availability,
                 oidc_enabled: false,
                 directory: directory.clone(),
+                authenticator: authenticator_for_state.clone(),
             };
         }
         let is_admin_token = {
@@ -146,8 +154,57 @@ impl AdminState {
             runtime_availability,
             oidc_enabled: false,
             directory,
+            authenticator: authenticator_for_state,
         }
     }
+}
+
+/// Resolve the OIDC session username from the request's host-wide cookie.
+fn session_username(state: &AdminState, headers: &HeaderMap) -> Option<String> {
+    if !state.oidc_enabled {
+        return None;
+    }
+    let name = crate::auth::auth_cookie_name(&crate::auth::request_host(headers));
+    let token = crate::auth::cookie_value(headers, &name)?;
+    let claims = state.authenticator.verify_jwt(&token).ok()?;
+    claims
+        .credential_version
+        .is_none()
+        .then_some(claims.username)
+}
+
+/// Whether a logged-in (non-admin) caller may manage a space: their own
+/// same-named space (`config.name == username`), or creating one (POST
+/// `/spaces`, validated in `handle_create`). Everything else stays
+/// admin-only. Space ids are UUIDs, so the name is looked up from the live
+/// manager state rather than compared with the path.
+fn own_space_allowed(state: &AdminState, ctx: &AuthContext) -> bool {
+    if !state.oidc_enabled {
+        return false;
+    }
+    let Some(username) = session_username(state, ctx.headers) else {
+        return false;
+    };
+    if ctx.method == axum::http::Method::POST && ctx.path == "/spaces" {
+        return true;
+    }
+    let Some(id) = ctx
+        .path
+        .strip_prefix("/spaces/")
+        .and_then(|rest| rest.split('/').next())
+    else {
+        return false;
+    };
+    state
+        .manager
+        .get(id)
+        .and_then(|space| {
+            space
+                .get("name")
+                .and_then(|name| name.as_str())
+                .map(String::from)
+        })
+        .is_some_and(|name| name == username)
 }
 
 /// Gates every admin API route, distinguishing the two failure modes the
@@ -169,7 +226,11 @@ async fn require_admin(State(state): State<Arc<AdminState>>, req: Request, next:
         if state.authorizer.is_authorized(&ctx) {
             None
         } else if state.account_authorizer.is_authorized(&ctx) {
-            Some((StatusCode::FORBIDDEN, "Forbidden"))
+            if own_space_allowed(&state, &ctx) {
+                None
+            } else {
+                Some((StatusCode::FORBIDDEN, "Forbidden"))
+            }
         } else {
             Some((StatusCode::UNAUTHORIZED, "Unauthorized"))
         }
@@ -257,10 +318,29 @@ struct CreateBody {
 
 async fn handle_create(
     State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
     Json(body): Json<CreateBody>,
 ) -> Response {
+    let CreateBody { seed_index, mut config } = body;
+    // Non-admins may only create their own same-named space, forced private
+    // with themselves as the only member — the per-user-space convention.
+    if let Some(username) = session_username(&state, &headers) {
+        if !crate::auth::proxy_is_admin(&username) {
+            if config.name != username {
+                return (
+                    StatusCode::FORBIDDEN,
+                    "non-admin users can only create a space named after themselves",
+                )
+                    .into_response();
+            }
+            config.public = false;
+            config.members = std::collections::BTreeMap::from([(
+                username,
+                Default::default(),
+            )]);
+        }
+    }
     let manager = state.manager.clone();
-    let CreateBody { seed_index, config } = body;
     match run_blocking(move || Ok(manager.create(config, seed_index))).await {
         Ok(Ok(id)) => Json(json!({ "id": id })).into_response(),
         Ok(Err(e)) => api_error(e),
@@ -270,9 +350,21 @@ async fn handle_create(
 
 async fn handle_update(
     State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
     AxumPath(id): AxumPath<String>,
     Json(cfg): Json<SpaceConfig>,
 ) -> Response {
+    // Full-replace PUT could clobber access fields; non-admins manage their
+    // own space through PATCH only.
+    if let Some(username) = session_username(&state, &headers) {
+        if !crate::auth::proxy_is_admin(&username) {
+            return (
+                StatusCode::FORBIDDEN,
+                "non-admin users must use PATCH to edit their own space",
+            )
+                .into_response();
+        }
+    }
     let manager = state.manager.clone();
     match run_blocking(move || Ok(manager.update(&id, cfg))).await {
         Ok(Ok(())) => Json(json!({ "status": "ok" })).into_response(),
@@ -293,9 +385,20 @@ async fn handle_get(
 
 async fn handle_patch(
     State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
     AxumPath(id): AxumPath<String>,
-    Json(body): Json<serde_json::Map<String, serde_json::Value>>,
+    Json(mut body): Json<serde_json::Map<String, serde_json::Value>>,
 ) -> Response {
+    // Non-admins manage their own space's content, not its access control:
+    // access-affecting fields are dropped so they can never widen (or
+    // re-narrow) who may reach the space.
+    if let Some(username) = session_username(&state, &headers) {
+        if !crate::auth::proxy_is_admin(&username) {
+            for field in ["public", "members", "readOnly", "binding"] {
+                body.remove(field);
+            }
+        }
+    }
     let manager = state.manager.clone();
     match run_blocking(move || Ok(manager.patch(&id, body))).await {
         Ok(Ok(())) => Json(json!({ "status": "ok" })).into_response(),

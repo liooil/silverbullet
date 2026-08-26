@@ -64,4 +64,8 @@ export type AuthState =
       /** Identities come from an external IdP (OIDC), not local accounts. */
       oidc: boolean;
     }
+  | {
+      /** No session, but the space list is still readable (public spaces). */
+      phase: "anonymous";
+    }
   | { phase: "error"; message: string };
