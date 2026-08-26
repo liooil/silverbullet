@@ -136,7 +136,9 @@ impl OidcDirectory {
                         email: record.email,
                     }),
             );
-            page = body.pagination.next;
+            // Authentik's PageNumberPagination reports the next page *number*,
+            // with `0` (not `null`) marking the last page.
+            page = body.pagination.next.filter(|next| *next > 0);
         }
         Ok(users)
     }
