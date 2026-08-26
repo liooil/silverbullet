@@ -40,7 +40,11 @@ const SpaceEditScreen = ({ route, onUnauthorized }: ScreenProps) => (
   />
 );
 const UserListScreen = ({ auth, onUnauthorized }: ScreenProps) => (
-  <UserList currentUsername={auth.username} onUnauthorized={onUnauthorized} />
+  <UserList
+    currentUsername={auth.username}
+    oidc={auth.oidc}
+    onUnauthorized={onUnauthorized}
+  />
 );
 const UserNewScreen = ({ onUnauthorized }: ScreenProps) => (
   <NewUser onUnauthorized={onUnauthorized} />
@@ -49,6 +53,7 @@ const UserDetailScreen = ({ route, auth, onUnauthorized }: ScreenProps) => (
   <UserDetail
     username={(route as Extract<SpacesRoute, { screen: "user" }>).username}
     currentUsername={auth.username}
+    oidc={auth.oidc}
     onUnauthorized={onUnauthorized}
   />
 );
@@ -96,12 +101,12 @@ export function App() {
 
   useEffect(() => {
     getSession()
-      .then(({ username, admin }) => {
+      .then(({ username, admin, oidc }) => {
         if (route.screen === "login") {
           location.replace(route.next ?? spacesUrl("/"));
           return;
         }
-        setAuth({ phase: "authed", username, admin });
+        setAuth({ phase: "authed", username, admin, oidc });
       })
       .catch((error: any) => {
         if (error.unauthorized) {
@@ -183,6 +188,15 @@ export function App() {
           type="button"
           class="sb-link-button sb-logout"
           onClick={async () => {
+            // OIDC mode: `api/logout` only clears the local cookie and would
+            // bounce straight back through Authentik's still-live SSO session
+            // ("auto re-login"). Go through the OIDC logout route instead,
+            // which clears the cookie and runs RP-initiated logout at
+            // Authentik (end-session), returning to the wiki root.
+            if (auth.oidc) {
+              location.assign("/.auth/oidc/logout");
+              return;
+            }
             try {
               await api("GET", "api/logout");
               location.assign(spacesUrl("/login"));

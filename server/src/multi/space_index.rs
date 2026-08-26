@@ -201,7 +201,7 @@ async fn handle_session(State(state): State<Arc<SpaceIndexState>>, headers: Head
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
     let admin = current_user_is_admin(&state, &username);
-    Json(json!({ "username": username, "admin": admin })).into_response()
+    Json(json!({ "username": username, "admin": admin, "oidc": state.oidc_enabled })).into_response()
 }
 
 #[derive(Deserialize)]

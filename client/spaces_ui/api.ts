@@ -69,7 +69,11 @@ export function getUser(name: string): Promise<UserInfo> {
   return adminApi("GET", `users/${encodeURIComponent(name)}`);
 }
 
-export function getSession(): Promise<{ username: string; admin: boolean }> {
+export function getSession(): Promise<{
+  username: string;
+  admin: boolean;
+  oidc: boolean;
+}> {
   return api("GET", "api/session");
 }
 

@@ -43,9 +43,12 @@ function useUserList(onUnauthorized: () => void) {
 
 export function UserList({
   currentUsername,
+  oidc,
   onUnauthorized,
 }: {
   currentUsername: string;
+  /** Identities come from Authentik; local account creation is unavailable. */
+  oidc: boolean;
   onUnauthorized: () => void;
 }) {
   const { users, loaded, error } = useUserList(onUnauthorized);
@@ -96,9 +99,16 @@ export function UserList({
       )}
       {loaded && (
         <div class="row">
-          <a class="sb-button sb-button-primary" href={spacesUrl("/users/new")}>
-            Create user
-          </a>
+          {oidc ? (
+            <p class="sb-help-text">
+              Users are managed in the identity provider (Authentik) — this
+              list is read-only here.
+            </p>
+          ) : (
+            <a class="sb-button sb-button-primary" href={spacesUrl("/users/new")}>
+              Create user
+            </a>
+          )}
         </div>
       )}
     </div>
@@ -179,10 +189,13 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
 export function UserDetail({
   username,
   currentUsername,
+  oidc,
   onUnauthorized,
 }: {
   username: string;
   currentUsername: string;
+  /** Identities come from Authentik; local account mutation is unavailable. */
+  oidc: boolean;
   onUnauthorized: () => void;
 }) {
   const navigate = useNavigate();
@@ -248,34 +261,44 @@ export function UserDetail({
       {error && <Alert variant="error">{error}</Alert>}
       <section>
         <h2>Role</h2>
-        <label>
-          <Checkbox
-            checked={user.admin}
-            onChange={(event) => {
-              const admin = event.currentTarget.checked;
-              if (
-                isSelf &&
-                !admin &&
-                !confirm(
-                  `Remove admin rights from your own account "${username}"? Your session will lose admin access immediately.`,
-                )
-              ) {
-                event.currentTarget.checked = true;
-                return;
-              }
-              void run(async () => {
-                await setUserAdmin(username, admin);
-                if (isSelf && !admin) location.assign("/");
-                else await reload();
-              });
-            }}
-          />{" "}
-          Administrator
-        </label>
+        {oidc ? (
+          <p>{user.admin ? "Administrator" : "User"}</p>
+        ) : (
+          <label>
+            <Checkbox
+              checked={user.admin}
+              onChange={(event) => {
+                const admin = event.currentTarget.checked;
+                if (
+                  isSelf &&
+                  !admin &&
+                  !confirm(
+                    `Remove admin rights from your own account "${username}"? Your session will lose admin access immediately.`,
+                  )
+                ) {
+                  event.currentTarget.checked = true;
+                  return;
+                }
+                void run(async () => {
+                  await setUserAdmin(username, admin);
+                  if (isSelf && !admin) location.assign("/");
+                  else await reload();
+                });
+              }}
+            />{" "}
+            Administrator
+          </label>
+        )}
       </section>
       <section>
         <h2>Profile</h2>
-        <form
+        {oidc ? (
+          <p class="sb-help-text">
+            Full name and email are managed in the identity provider
+            (Authentik).
+          </p>
+        ) : (
+          <form
           onSubmit={(event) => {
             event.preventDefault();
             void run(async () => {
@@ -302,9 +325,12 @@ export function UserDetail({
             </Button>
           </div>
         </form>
+        )}
       </section>
-      <section>
-        <h2>Password</h2>
+      {!oidc && (
+        <>
+        <section>
+          <h2>Password</h2>
         <div class="row">
           <Input
             type="password"
@@ -412,6 +438,8 @@ export function UserDetail({
           Delete user
         </Button>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -18,7 +18,8 @@ use sha2::{Digest, Sha256};
 
 use crate::auth::authenticator::Authenticator;
 use crate::auth::cookie::{
-    auth_cookie_name, is_secure_request, request_host, set_cookie_value, CookieOptions,
+    auth_cookie_name, cookie_value, is_secure_request, request_host, set_cookie_value,
+    CookieOptions,
 };
 use crate::auth::login::SESSION_EXPIRY_SECS;
 use crate::state::ServerState;
@@ -263,6 +264,7 @@ impl OidcClient {
         Ok(OidcCallback {
             username,
             return_to: state.return_to,
+            id_token,
         })
     }
 
@@ -360,23 +362,58 @@ impl OidcClient {
     }
 
     /// Mint the ordinary host-wide SilverBullet session used by
-    /// `JwtAuthorizer` after OIDC authentication succeeds.
-    pub fn issue_session(&self, username: &str) -> Result<(String, u64), OidcError> {
+    /// `JwtAuthorizer` after OIDC authentication succeeds. The provider's raw
+    /// ID token rides along in the session claims so a later RP-initiated
+    /// logout can present it as `id_token_hint`.
+    pub fn issue_session(&self, username: &str, id_token: &str) -> Result<(String, u64), OidcError> {
         let jwt = self
             .authenticator
-            .issue_jwt(username, SESSION_EXPIRY_SECS)?;
+            .issue_jwt_with_id_token(username, id_token, SESSION_EXPIRY_SECS)?;
         Ok((jwt, SESSION_EXPIRY_SECS))
     }
 
-    async fn logout_url(&self) -> String {
-        if let Ok(discovery) = self.discovery().await {
-            if let Some(endpoint) = discovery.end_session_endpoint.as_ref() {
-                return endpoint.clone();
-            }
+    /// The URL the browser should be sent to after this server clears its own
+    /// session cookie. With a stored ID token this is a full RP-initiated
+    /// logout: the provider's `end_session_endpoint` plus `id_token_hint` and
+    /// a registered `post_logout_redirect_uri` back to this server's origin.
+    /// Without one (no session, or a session minted before tokens were
+    /// recorded) it degrades to the bare end-session endpoint, which still
+    /// ends the provider session and shows its logged-out page.
+    async fn logout_url(&self, id_token: Option<&str>) -> String {
+        let endpoint = match self.discovery().await {
+            Ok(discovery) => discovery.end_session_endpoint.clone(),
+            Err(_) => None,
         }
-        let candidate = format!("{}/end-session/", self.config.issuer.trim_end_matches('/'));
-        reqwest::Url::parse(&candidate)
-            .map(String::from)
+        .or_else(|| {
+            let candidate = format!("{}/end-session/", self.config.issuer.trim_end_matches('/'));
+            reqwest::Url::parse(&candidate).ok().map(String::from)
+        });
+        let Some(endpoint) = endpoint else {
+            return "/".to_string();
+        };
+        let Some(id_token) = id_token.filter(|token| !token.is_empty()) else {
+            return endpoint;
+        };
+        let mut url = match reqwest::Url::parse(&endpoint) {
+            Ok(url) => url,
+            Err(_) => return "/".to_string(),
+        };
+        url.query_pairs_mut()
+            .append_pair("post_logout_redirect_uri", &self.post_logout_redirect_uri())
+            .append_pair("id_token_hint", id_token);
+        url.to_string()
+    }
+
+    /// Where the provider should send the browser after ending its session:
+    /// the origin of `SB_OIDC_REDIRECT_URI` (its callback path stripped).
+    fn post_logout_redirect_uri(&self) -> String {
+        reqwest::Url::parse(&self.config.redirect_uri)
+            .map(|mut url| {
+                url.set_path("");
+                url.set_query(None);
+                url.set_fragment(None);
+                url.to_string()
+            })
             .unwrap_or_else(|_| "/".to_string())
     }
 }
@@ -384,6 +421,9 @@ impl OidcClient {
 pub struct OidcCallback {
     pub username: String,
     pub return_to: String,
+    /// The raw provider ID token, kept so logout can present it as
+    /// `id_token_hint` at the provider's end-session endpoint.
+    pub id_token: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -638,7 +678,7 @@ pub async fn handle_callback(
             return (StatusCode::UNAUTHORIZED, "OIDC callback rejected").into_response();
         }
     };
-    let (jwt, max_age) = match oidc.issue_session(&callback.username) {
+    let (jwt, max_age) = match oidc.issue_session(&callback.username, &callback.id_token) {
         Ok(session) => session,
         Err(error) => {
             tracing::error!("failed to mint OIDC session: {error}");
@@ -664,6 +704,12 @@ pub async fn handle_logout(State(state): State<Arc<ServerState>>, headers: Heade
     let Some(oidc) = state.oidc.as_ref() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    // Pull the provider's ID token out of the session we are about to clear so
+    // the provider can be asked to end its own session too (id_token_hint).
+    let name = auth_cookie_name(&request_host(&headers));
+    let id_token = cookie_value(&headers, &name)
+        .and_then(|token| oidc.authenticator.verify_jwt(&token).ok())
+        .and_then(|claims| claims.id_token);
     let options = CookieOptions {
         path: "/".to_string(),
         max_age_secs: Some(0),
@@ -671,7 +717,7 @@ pub async fn handle_logout(State(state): State<Arc<ServerState>>, headers: Heade
         secure: is_secure_request(&headers),
         same_site: "Lax",
     };
-    let mut response = redirect_response(oidc.logout_url().await);
+    let mut response = redirect_response(oidc.logout_url(id_token.as_deref()).await);
     append_session_cookie(&mut response, &headers, "", &options);
     response
 }

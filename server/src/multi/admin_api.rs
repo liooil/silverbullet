@@ -32,6 +32,10 @@ pub struct AdminState {
     pub users: Arc<UserStore>,
     /// Server-wide, resolved at startup — see `RuntimeAvailability`.
     pub runtime_availability: crate::runtime::RuntimeAvailability,
+    /// OIDC deployments keep accounts in Authentik, not users.json: when a
+    /// directory client is configured, user listing is served from it.
+    pub oidc_enabled: bool,
+    pub directory: Option<Arc<crate::auth::oidc_directory::OidcDirectory>>,
 }
 
 impl AdminState {
@@ -45,10 +49,12 @@ impl AdminState {
         authenticator: Arc<Authenticator>,
         runtime_availability: crate::runtime::RuntimeAvailability,
     ) -> Self {
+        let oidc_enabled = crate::auth::oidc_enabled();
+        let directory = crate::auth::oidc_directory::OidcDirectory::from_env().map(Arc::new);
         // OIDC wins over trusted-header mode. Both gates read the host-wide SB
         // session cookie; the stricter one additionally applies the external
         // administrator list from SB_PROXY_ADMINS.
-        if crate::auth::oidc_enabled() {
+        if oidc_enabled {
             let authorizer: Arc<dyn RequestAuthorizer> = Arc::new(JwtAuthorizer::with_filter(
                 authenticator.clone(),
                 String::new(),
@@ -71,6 +77,8 @@ impl AdminState {
                 account_authorizer,
                 users,
                 runtime_availability,
+                oidc_enabled: true,
+                directory: directory.clone(),
             };
         }
         // Proxy-auth mode: Authentik is the identity source; administrators
@@ -87,6 +95,8 @@ impl AdminState {
                 account_authorizer,
                 users,
                 runtime_availability,
+                oidc_enabled: false,
+                directory: directory.clone(),
             };
         }
         let is_admin_token = {
@@ -134,6 +144,8 @@ impl AdminState {
             account_authorizer,
             users,
             runtime_availability,
+            oidc_enabled: false,
+            directory,
         }
     }
 }
@@ -305,8 +317,51 @@ async fn handle_delete(
 }
 
 // --- Account management (users.json via `UserStore`) ---------------------
+//
+// In OIDC mode accounts live in Authentik: listing is served from the
+// configured directory when present, and every account-mutating endpoint is
+// refused — writing to the empty local store would either fail or silently
+// create accounts nobody can log into.
+
+/// 409 when accounts are managed by the identity provider.
+fn external_identity_rejection(state: &AdminState) -> Option<Response> {
+    state.oidc_enabled.then(|| {
+        (
+            StatusCode::CONFLICT,
+            "accounts are managed by the identity provider",
+        )
+            .into_response()
+    })
+}
+
+fn directory_user_json(user: &crate::auth::oidc_directory::DirectoryUser) -> serde_json::Value {
+    serde_json::json!({
+        "admin": crate::auth::proxy_is_admin(&user.username),
+        "fullName": user.full_name,
+        "email": user.email,
+        // The client renders a token list for local accounts; directory
+        // identities have none.
+        "tokens": {},
+    })
+}
 
 async fn handle_list_users(State(state): State<Arc<AdminState>>) -> Response {
+    if let Some(directory) = &state.directory {
+        return match directory.list_users().await {
+            Ok(users) => {
+                let mut out = serde_json::Map::new();
+                for user in &users {
+                    out.insert(user.username.clone(), directory_user_json(user));
+                }
+                Json(serde_json::Value::Object(out)).into_response()
+            }
+            Err(error) => (
+                StatusCode::BAD_GATEWAY,
+                format!("could not load user directory: {error}"),
+            )
+                .into_response(),
+        };
+    }
     Json(state.users.list()).into_response()
 }
 
@@ -314,6 +369,19 @@ async fn handle_get_user(
     State(state): State<Arc<AdminState>>,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
+    if let Some(directory) = &state.directory {
+        return match directory.list_users().await {
+            Ok(users) => match users.into_iter().find(|user| user.username == name) {
+                Some(user) => Json(directory_user_json(&user)).into_response(),
+                None => user_store_error(format!("no such user {name:?}")),
+            },
+            Err(error) => (
+                StatusCode::BAD_GATEWAY,
+                format!("could not load user directory: {error}"),
+            )
+                .into_response(),
+        };
+    }
     match state.users.get(&name) {
         Some(user) => Json(user).into_response(),
         None => user_store_error(format!("no such user {name:?}")),
@@ -337,6 +405,9 @@ async fn handle_create_user(
     State(state): State<Arc<AdminState>>,
     Json(body): Json<CreateUserBody>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let profile = match Profile::parse(&body.full_name, &body.email) {
         Ok(profile) => profile,
         Err(e) => return user_store_error(e),
@@ -370,6 +441,9 @@ async fn handle_set_user_profile(
     AxumPath(name): AxumPath<String>,
     Json(body): Json<ProfileBody>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let profile = match Profile::parse(&body.full_name, &body.email) {
         Ok(profile) => profile,
         Err(e) => return user_store_error(e),
@@ -389,6 +463,9 @@ async fn handle_delete_user(
     State(state): State<Arc<AdminState>>,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let users = state.users.clone();
     let name_for_store = name.clone();
     match run_blocking(move || Ok(users.delete_user(&name_for_store))).await {
@@ -421,6 +498,9 @@ async fn handle_set_user_password(
     AxumPath(name): AxumPath<String>,
     Json(body): Json<PasswordBody>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let users = state.users.clone();
     let result = run_blocking(move || Ok(users.set_password(&name, &body.password))).await;
     match result {
@@ -443,6 +523,9 @@ async fn handle_set_admin(
     AxumPath(name): AxumPath<String>,
     Json(body): Json<SetAdminBody>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let users = state.users.clone();
     let result = run_blocking(move || Ok(users.set_admin(&name, body.admin))).await;
     match result {
@@ -465,6 +548,9 @@ async fn handle_create_token(
     AxumPath(user): AxumPath<String>,
     Json(body): Json<CreateTokenBody>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let users = state.users.clone();
     let result = run_blocking(move || Ok(users.create_token(&user, &body.name))).await;
     match result {
@@ -481,6 +567,9 @@ async fn handle_delete_token(
     State(state): State<Arc<AdminState>>,
     AxumPath((user, token_name)): AxumPath<(String, String)>,
 ) -> Response {
+    if let Some(rejection) = external_identity_rejection(&state) {
+        return rejection;
+    }
     let users = state.users.clone();
     let result = run_blocking(move || Ok(users.delete_token(&user, &token_name))).await;
     match result {

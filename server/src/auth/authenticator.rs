@@ -12,6 +12,11 @@ pub struct Claims {
     pub username: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential_version: Option<String>,
+    /// The provider's raw ID token, embedded at OIDC-login time so RP-initiated
+    /// logout (`end_session_endpoint`) can present `id_token_hint`. Absent for
+    /// every non-OIDC session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id_token: Option<String>,
     /// Expiry, Unix seconds (validated automatically).
     pub exp: usize,
 }
@@ -89,6 +94,28 @@ impl Authenticator {
         self.issue_jwt_with_version_and_exp(username, None, exp)
     }
 
+    /// Issue an OIDC session token carrying the provider's raw ID token, so a
+    /// later RP-initiated logout can hand it back as `id_token_hint`.
+    pub fn issue_jwt_with_id_token(
+        &self,
+        username: &str,
+        id_token: &str,
+        expiry_secs: u64,
+    ) -> Result<String, jsonwebtoken::errors::Error> {
+        let exp = now_secs().saturating_add(expiry_secs) as usize;
+        let claims = Claims {
+            username: username.to_string(),
+            credential_version: None,
+            id_token: Some(id_token.to_string()),
+            exp,
+        };
+        encode(
+            &Header::new(Algorithm::HS256),
+            &claims,
+            &EncodingKey::from_secret(&self.secret),
+        )
+    }
+
     /// Issue an account-managed token whose credential version can be checked
     /// against the live user store on every request.
     pub fn issue_jwt_with_version(
@@ -110,6 +137,7 @@ impl Authenticator {
         let claims = Claims {
             username: username.to_string(),
             credential_version,
+            id_token: None,
             exp,
         };
         encode(

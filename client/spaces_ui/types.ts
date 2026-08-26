@@ -57,5 +57,11 @@ export type VisibleSpace = {
 export type AuthState =
   | { phase: "loading" }
   | { phase: "login" }
-  | { phase: "authed"; username: string; admin: boolean }
+  | {
+      phase: "authed";
+      username: string;
+      admin: boolean;
+      /** Identities come from an external IdP (OIDC), not local accounts. */
+      oidc: boolean;
+    }
   | { phase: "error"; message: string };

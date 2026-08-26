@@ -14,6 +14,7 @@ pub mod jwt_authorizer;
 pub mod lockout;
 pub mod login;
 pub mod oidc;
+pub mod oidc_directory;
 pub mod password;
 
 pub use authenticator::{Authenticator, AUTH_FILE_NAME, MULTI_AUTH_FILE_NAME};
