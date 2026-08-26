@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Alert } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { adminApi, formatApiError } from "../api.ts";
 import { useNavigate } from "../navigation.ts";
 import { spacesUrl } from "../routes.ts";
@@ -34,13 +35,13 @@ export function SpaceEditor({
       });
   }, [id]);
 
-  if (!loaded) return <p>Loading…</p>;
+  if (!loaded) return <p>{t("Loading…")}</p>;
   if (notFound) {
     return (
       <div>
-        <h1>Space not found</h1>
+        <h1>{t("Space not found")}</h1>
         <p>
-          <a href={spacesUrl("/")}>Return to spaces</a>
+          <a href={spacesUrl("/")}>{t("Return to spaces")}</a>
         </p>
       </div>
     );

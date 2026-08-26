@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Alert, Button, Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { formatApiError, getProfile, setProfile } from "../api.ts";
 import type { ProfileInfo } from "../types.ts";
 
@@ -44,9 +45,9 @@ export function ProfileView({
     }
   }
 
-  if (!loaded) return <p>Loading…</p>;
+  if (!loaded) return <p>{t("Loading…")}</p>;
   if (!profile)
-    return <Alert variant="error">{error || "Profile not found"}</Alert>;
+    return <Alert variant="error">{error || t("Profile not found")}</Alert>;
 
   return (
     <form
@@ -60,10 +61,10 @@ export function ProfileView({
     >
       {error && <Alert variant="error">{error}</Alert>}
       <p class="sb-help-text">
-        Used for revision history and collaboration features.
+        {t("Used for revision history and collaboration features.")}
       </p>
 
-      <label for="profile-full-name">Full name</label>
+      <label for="profile-full-name">{t("Full name")}</label>
       <Input
         id="profile-full-name"
         value={fullName}
@@ -72,7 +73,7 @@ export function ProfileView({
           setSaved(false);
         }}
       />
-      <label for="profile-email">Email</label>
+      <label for="profile-email">{t("Email")}</label>
       <Input
         id="profile-email"
         value={email}
@@ -83,9 +84,9 @@ export function ProfileView({
       />
       <div class="row">
         <Button type="submit" variant="primary">
-          Save
+          {t("Save")}
         </Button>
-        {saved && <span class="sb-help-text">Saved.</span>}
+        {saved && <span class="sb-help-text">{t("Saved.")}</span>}
       </div>
     </form>
   );

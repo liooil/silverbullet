@@ -1,4 +1,5 @@
 import type { Client } from "../client.ts";
+import { t } from "../i18n.ts";
 import type { Range } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
 import {
@@ -34,10 +35,10 @@ class CodeCopyWidget extends WidgetType {
 
     const button = wrap.appendChild(document.createElement("button"));
     button.type = "button";
-    button.title = "Copy to clipboard";
+    button.title = t("Copy to clipboard");
     button.className = "sb-code-copy-button";
     button.innerHTML = ICON_SVG;
-    button.title = "Copy";
+    button.title = t("Copy");
     button.onclick = (e) => {
       e.stopPropagation();
       e.preventDefault();

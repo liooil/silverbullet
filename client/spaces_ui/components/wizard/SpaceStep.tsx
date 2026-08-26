@@ -1,5 +1,6 @@
 import { Fragment } from "preact";
 import { Button, Input, UrlPrefixInput } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../../i18n.ts";
 import { FolderPicker } from "../../FolderPicker.tsx";
 import { FieldErrors } from "../../space_fields.tsx";
 import type { FieldError } from "../../types.ts";
@@ -47,16 +48,16 @@ export function SpaceStep({
         onSubmit();
       }}
     >
-      <h1>Create your first space</h1>
-      <p class="sb-help-text">Step 2 of 2</p>
+      <h1>{t("Create your first space")}</h1>
+      <p class="sb-help-text">{t("Step 2 of 2")}</p>
       <FieldErrors errors={errors} />
-      <label for="setup-space-name">Name</label>
+      <label for="setup-space-name">{t("Name")}</label>
       <Input
         id="setup-space-name"
         value={values.name}
         onInput={(e) => onNameInput(e.currentTarget.value)}
       />
-      <label>Hosting</label>
+      <label>{t("Hosting")}</label>
       <label>
         <input
           type="radio"
@@ -64,10 +65,11 @@ export function SpaceStep({
           checked={values.hosting === "root"}
           onChange={() => onHostingChange("root")}
         />{" "}
-        Host at the root of this server (/)
+        {t("Host at the root of this server (/)")}
         <span class="sb-help-text">
-          Only recommended if you intend to create only a <em>single space</em>{" "}
-          or using individual (sub)domains for additional spaces.
+          {t(
+            "Only recommended if you intend to create only a single space or using individual (sub)domains for additional spaces.",
+          )}
         </span>
       </label>
       <label>
@@ -77,11 +79,11 @@ export function SpaceStep({
           checked={values.hosting === "prefix"}
           onChange={() => onHostingChange("prefix")}
         />{" "}
-        Host under a URL prefix
+        {t("Host under a URL prefix")}
       </label>
       {values.hosting === "prefix" && (
         <Fragment>
-          <label for="setup-prefix">Prefix</label>
+          <label for="setup-prefix">{t("Prefix")}</label>
           <UrlPrefixInput
             id="setup-prefix"
             origin={location.origin}
@@ -90,7 +92,7 @@ export function SpaceStep({
           />
         </Fragment>
       )}
-      <label for="setup-folder">Folder</label>
+      <label for="setup-folder">{t("Folder")}</label>
       <FolderPicker
         id="setup-folder"
         value={values.folder}
@@ -100,9 +102,9 @@ export function SpaceStep({
         browseStart={parentDir(values.folder) || "/"}
       />
       <div class="row">
-        <Button onClick={onBack}>Back</Button>
+        <Button onClick={onBack}>{t("Back")}</Button>
         <Button type="submit" variant="primary" disabled={busy}>
-          Finish setup
+          {t("Finish setup")}
         </Button>
       </div>
     </form>

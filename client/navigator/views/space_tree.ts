@@ -7,6 +7,7 @@ import {
 import { compareCollated } from "@silverbulletmd/silverbullet/lib/collation";
 import type { ObjectValue } from "@silverbulletmd/silverbullet/type/index";
 import type { QueryCollationConfig } from "@silverbulletmd/silverbullet/type/config";
+import { t } from "../../i18n.ts";
 import { isMetaPage, spaceContents } from "./pages.ts";
 import {
   baseMeta,
@@ -129,7 +130,10 @@ async function moveByRename(obj: TreeObj, newName: string): Promise<void> {
  * other two are the same commands the editor's own rename commands run). */
 async function renameTreeRow(obj: TreeObj): Promise<void> {
   if (obj.isFolder) {
-    const newName = await editor.prompt(`Rename ${obj.name} to:`, obj.name);
+    const newName = await editor.prompt(
+      t("Rename {name} to:").replace("{name}", obj.name),
+      obj.name,
+    );
     if (newName == null) return;
     const trimmed = newName.trim();
     if (trimmed === "" || trimmed === obj.name) return;
@@ -146,7 +150,11 @@ async function renameTreeRow(obj: TreeObj): Promise<void> {
 }
 
 async function deleteTreeRow(obj: TreeObj): Promise<void> {
-  if (!(await editor.confirm(`Delete ${obj.name}?`))) return;
+  if (
+    !(await editor.confirm(t("Delete {name}?").replace("{name}", obj.name)))
+  ) {
+    return;
+  }
   if (obj.tag === "document") {
     await space.deleteDocument(obj.name);
   } else {
@@ -156,7 +164,7 @@ async function deleteTreeRow(obj: TreeObj): Promise<void> {
 
 async function newPageUnder(obj: TreeObj): Promise<void> {
   const prefill = `${obj.name}/`;
-  const name = await editor.prompt("New page name:", prefill);
+  const name = await editor.prompt(t("New page name:"), prefill);
   if (name == null) return;
   const trimmed = name.trim();
   // Confirming the prefill unedited means "never mind": navigating to a bare

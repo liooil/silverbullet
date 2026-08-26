@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Alert, Badge } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { api, formatApiError } from "../api.ts";
 import { bindingLabel, spaceUrl } from "../bindings.ts";
 import { spacesUrl } from "../routes.ts";
@@ -51,14 +52,14 @@ export function SpaceList({
           duplication. Non-admins have a tab bar too (Profile), but no tab of
           theirs says "Spaces" -- so the heading is still what labels this
           screen for them. */}
-      {!admin && <h1>Spaces</h1>}
+      {!admin && <h1>{t("Spaces")}</h1>}
       {error && <Alert variant="error">{error}</Alert>}
-      {!loaded && <p>Loading…</p>}
+      {!loaded && <p>{t("Loading…")}</p>}
       {loaded && spaces.length === 0 && (
         <p>
           {admin
-            ? "No spaces yet — create your first space."
-            : "You don't have access to any spaces yet."}
+            ? t("No spaces yet — create your first space.")
+            : t("You don't have access to any spaces yet.")}
         </p>
       )}
       <ul class="sb-space-list">
@@ -70,13 +71,13 @@ export function SpaceList({
             <a href={spaceUrl(space.binding)} target="_blank" rel="noopener">
               {bindingLabel(space.binding)}
             </a>
-            <Badge class={space.state}>{space.state}</Badge>
+            <Badge class={space.state}>{t(space.state)}</Badge>
             {(admin || (!readonly && username === space.name)) && (
               <a
                 class="sb-button sb-space-edit"
                 href={spacesUrl(`/${encodeURIComponent(space.id)}`)}
               >
-                Edit
+                {t("Edit")}
               </a>
             )}
           </li>
@@ -85,15 +86,15 @@ export function SpaceList({
       {loaded && admin && !readonly && (
         <div class="row">
           <a class="sb-button sb-button-primary" href={spacesUrl("/new")}>
-            Create space
+            {t("Create space")}
           </a>
         </div>
       )}
       {loaded && readonly && (
         <p class="sb-help-text">
-          You're browsing anonymously —{" "}
-          <a href="/.auth/oidc/login?return_to=/.spaces/">sign in</a> to manage
-          spaces.
+          {t("You're browsing anonymously —")}{" "}
+          <a href="/.auth/oidc/login?return_to=/.spaces/">{t("sign in")}</a>{" "}
+          {t("to manage spaces.")}
         </p>
       )}
     </div>

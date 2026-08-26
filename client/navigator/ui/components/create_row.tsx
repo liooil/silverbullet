@@ -1,5 +1,6 @@
 import type { Ref } from "preact";
 import { Icon } from "../../../../plug-api/ui/icon.tsx";
+import { t } from "../../../i18n.ts";
 
 /**
  * The create row: the typed phrase, with the same right-aligned "Create"
@@ -46,7 +47,7 @@ export function CreateRow({
       <span className="sb-nav-primary">{phrase}</span>
       {/* The same right-aligned hint an aspiring row carries, so the two ways
           to make a page read alike. */}
-      <span className="sb-nav-chip sb-nav-chip-hint">Create</span>
+      <span className="sb-nav-chip sb-nav-chip-hint">{t("Create")}</span>
     </div>
   );
 }

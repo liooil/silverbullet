@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import {
   base64Decode,
   deriveEncryptionKey,
@@ -59,7 +60,7 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
       });
       const body = await response.json();
       if (body.status === "error") {
-        setError(body.error ?? "Login failed");
+        setError(body.error ?? t("Login failed"));
         setBusy(false);
         return;
       }
@@ -74,8 +75,9 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
           // Without a worker holding the key the editor would boot, find no
           // key and bounce straight back here — say so instead of looping.
           setError(
-            "Client encryption needs a service worker, which is not available. " +
-              "Reload and try again, or log in without encryption.",
+            t(
+              "Client encryption needs a service worker, which is not available. Reload and try again, or log in without encryption.",
+            ),
           );
           setBusy(false);
           return;
@@ -86,7 +88,7 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
 
       location.href = body.redirect;
     } catch {
-      setError("Could not reach the server — check your connection.");
+      setError(t("Could not reach the server — check your connection."));
       setBusy(false);
     }
   }
@@ -97,7 +99,7 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
         <LoginForm
           title={
             <>
-              Login to <img src=".client/logo.png" style="height: 1ch" />{" "}
+              {t("Login to")} <img src=".client/logo.png" style="height: 1ch" />{" "}
               {config.spaceName}
             </>
           }
@@ -109,7 +111,7 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
           onSubmit={(values) => void submit(values)}
         />
         <footer>
-          <a href="https://silverbullet.md">What is SilverBullet?</a>
+          <a href="https://silverbullet.md">{t("What is SilverBullet?")}</a>
         </footer>
       </div>
     </div>

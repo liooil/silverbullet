@@ -1,6 +1,7 @@
 import type { ComponentType } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Alert } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { api, formatApiError, getSession } from "../api.ts";
 import {
   NavigateProvider,
@@ -129,7 +130,7 @@ export function App() {
       });
   }, []);
 
-  if (auth.phase === "loading") return <p>Loading…</p>;
+  if (auth.phase === "loading") return <p>{t("Loading…")}</p>;
   if (auth.phase === "error") {
     return <Alert variant="error">{auth.message}</Alert>;
   }
@@ -159,7 +160,7 @@ export function App() {
             class="sb-link-button sb-logout"
             href="/.auth/oidc/login?return_to=/.spaces/"
           >
-            Sign in
+            {t("Sign in")}
           </a>
         </div>
         <SpaceList admin={false} readonly onUnauthorized={() => {}} />
@@ -187,7 +188,7 @@ export function App() {
           {/* The active tab is what names the current screen — the list screens
               dropped their headings rather than repeat it — so it carries
               `aria-current` and not just a highlight class. */}
-          <nav class="sb-tabs" aria-label="Sections">
+          <nav class="sb-tabs" aria-label={t("Sections")}>
             {auth.admin && (
               <>
                 <a
@@ -195,14 +196,14 @@ export function App() {
                   aria-current={onSpacesTab ? "page" : undefined}
                   href={spacesUrl("/")}
                 >
-                  Spaces
+                  {t("Spaces")}
                 </a>
                 <a
                   class={`sb-tab ${onUsersTab ? "sb-active" : ""}`}
                   aria-current={onUsersTab ? "page" : undefined}
                   href={spacesUrl("/users")}
                 >
-                  Users
+                  {t("Users")}
                 </a>
               </>
             )}
@@ -211,7 +212,8 @@ export function App() {
               aria-current={onProfileTab ? "page" : undefined}
               href={spacesUrl("/profile")}
             >
-              {auth.username}'s Profile
+              {auth.username}
+              {t("'s Profile")}
             </a>
           </nav>
         </div>
@@ -236,7 +238,7 @@ export function App() {
             }
           }}
         >
-          Log out
+          {t("Log out")}
         </button>
       </div>
       {(() => {
@@ -249,10 +251,10 @@ export function App() {
         if (!screen || (screen.admin && !canManage)) {
           return (
             <div>
-              <h1>Not found</h1>
-              <p>This page does not exist.</p>
+              <h1>{t("Not found")}</h1>
+              <p>{t("This page does not exist.")}</p>
               <p>
-                <a href={spacesUrl("/")}>Return to spaces</a>
+                <a href={spacesUrl("/")}>{t("Return to spaces")}</a>
               </p>
             </div>
           );

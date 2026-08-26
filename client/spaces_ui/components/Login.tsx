@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { api } from "../api.ts";
 import { LoginForm } from "./LoginForm.tsx";
 
@@ -32,7 +33,9 @@ export function Login({
       busy={busy}
       rememberMeDays={rememberMeDays}
       clientEncryption
-      clientEncryptionHint="Applied when you open a space, you will be requested to reauthenticate (for secure key exchange)."
+      clientEncryptionHint={t(
+        "Applied when you open a space, you will be requested to reauthenticate (for secure key exchange).",
+      )}
       initialClientEncryption={!!localStorage.getItem("enableEncryption")}
       onSubmit={({ username, password, rememberMe, clientEncryption }) => {
         setBusy(true);
@@ -48,12 +51,12 @@ export function Login({
           .then((result) => {
             if (result.status === "ok") onDone(username);
             else {
-              setError(result.error ?? "Login failed");
+              setError(result.error ?? t("Login failed"));
               setBusy(false);
             }
           })
           .catch(() => {
-            setError("Could not reach the server — check your connection.");
+            setError(t("Could not reach the server — check your connection."));
             setBusy(false);
           });
       }}

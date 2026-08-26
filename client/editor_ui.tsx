@@ -13,6 +13,7 @@ import * as featherIcons from "preact-feather";
 import type { Client } from "./client.ts";
 import { Confirm, Prompt } from "./components/basic_modals.tsx";
 import { isMacLike, keyboardHint } from "../plug-api/lib/shortcut.ts";
+import { t } from "./i18n.ts";
 import { kebabToPascal } from "./lib/feather_icons.ts";
 import { FilterList } from "./components/filter.tsx";
 import { NavigatorDock, NavigatorModal } from "./navigator/ui/panels.tsx";
@@ -146,7 +147,7 @@ export class MainUI {
     };
     const persistent = options?.timeout === 0;
     const actions = options?.actions?.map((action) => ({
-      name: action.name,
+      name: t(action.name),
       run: () => {
         action.run();
         dismiss();
@@ -157,7 +158,7 @@ export class MainUI {
       notification: {
         id,
         type,
-        message,
+        message: t(message),
         date: new Date(),
         actions,
         persistent,
@@ -459,7 +460,7 @@ export class MainUI {
               ? [
                   {
                     icon: featherIcons.Menu,
-                    description: "Open Menu",
+                    description: t("Open Menu"),
                     class: "expander",
                     callback: () => {
                       document
@@ -512,7 +513,9 @@ export class MainUI {
                     : button.run ||
                       (() => {
                         this.flashNotification(
-                          "actionButton did not specify a command or run() callback",
+                          t(
+                            "actionButton did not specify a command or run() callback",
+                          ),
                           "error",
                         );
                       }),

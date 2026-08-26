@@ -5,6 +5,7 @@ import {
   Checkbox,
   Input,
 } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 
 export type LoginValues = {
   username: string;
@@ -71,7 +72,7 @@ export function LoginForm({
       <h1>{title}</h1>
       {error && <Alert variant="error">{error}</Alert>}
       <div>
-        <label for="username">Username</label>
+        <label for="username">{t("Username")}</label>
         <Input
           id="username"
           name="username"
@@ -84,7 +85,7 @@ export function LoginForm({
         />
       </div>
       <div>
-        <label for="password">Password</label>
+        <label for="password">{t("Password")}</label>
         <div class="password-field">
           <Input
             id="password"
@@ -96,10 +97,10 @@ export function LoginForm({
           />
           <Button
             id="togglePassword"
-            aria-label={revealed ? "Hide password" : "Show password"}
+            aria-label={t(revealed ? "Hide password" : "Show password")}
             onClick={() => setRevealed((shown) => !shown)}
           >
-            {revealed ? "Hide" : "Show"}
+            {t(revealed ? "Hide" : "Show")}
           </Button>
         </div>
       </div>
@@ -110,7 +111,9 @@ export function LoginForm({
             checked={rememberMe}
             onChange={(event) => setRememberMe(event.currentTarget.checked)}
           />
-          <label for="rememberMe">Remember me ({rememberMeDays} days)</label>
+          <label for="rememberMe">
+            {t("Remember me")} ({rememberMeDays} {t("days")})
+          </label>
         </div>
       )}
       {clientEncryption && (
@@ -122,7 +125,9 @@ export function LoginForm({
               onChange={(event) => setEncrypt(event.currentTarget.checked)}
             />
             <label for="clientEncryption">
-              Enable client encryption (e.g. when using a public computer)
+              {t(
+                "Enable client encryption (e.g. when using a public computer)",
+              )}
             </label>
           </div>
           {clientEncryptionHint && encrypt && (
@@ -132,7 +137,7 @@ export function LoginForm({
       )}
       <div style="--space: 1.8rem">
         <Button type="submit" variant="primary" disabled={busy}>
-          Log in
+          {t("Log in")}
         </Button>
       </div>
       {children}

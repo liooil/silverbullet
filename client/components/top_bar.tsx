@@ -3,6 +3,7 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Notification } from "@silverbulletmd/silverbullet/type/client";
 import { Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../i18n.ts";
 
 export type ActionButton = {
   icon: FunctionalComponent<any>;
@@ -64,6 +65,7 @@ function NotificationPanel({
           {notification.persistent && (
             <button
               className="sb-notification-dismiss"
+              aria-label={t("Dismiss")}
               onClick={(e) => {
                 e.stopPropagation();
                 onDismiss(notification.id);
@@ -91,7 +93,7 @@ function SyncProgressIndicator({
     <div className="sb-sync-progress">
       <div
         className="progress-wrapper"
-        title={`${type} progress: ${percentage}%`}
+        title={`${t(`${type} progress`)}: ${percentage}%`}
       >
         <div className="progress-bar">
           <div
@@ -130,7 +132,7 @@ function ActionButtons({
                   ?.classList.remove("open");
               }
             }}
-            title={actionButton.description}
+            title={t(actionButton.description)}
             className={actionButton.class}
           >
             <actionButton.icon size={18} />

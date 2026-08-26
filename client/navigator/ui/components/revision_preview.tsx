@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { editor, space } from "@silverbulletmd/silverbullet/syscalls";
 import { Button } from "../../../../plug-api/ui/button.tsx";
 import { SegmentedControl } from "../../../../plug-api/ui/segmented_control.tsx";
+import { t } from "../../../i18n.ts";
 import { focusPanel } from "../../navigator.ts";
 import {
   closePreview,
@@ -54,7 +55,12 @@ function PreviewBody({ preview }: { preview: RevisionPreview }) {
     setRestoring(true);
     try {
       await restoreInto(path, await fetchContent());
-      await editor.flashNotification(`Restored revision ${rev!.slice(0, 8)}`);
+      await editor.flashNotification(
+        t("Restored revision {revision}").replace(
+          "{revision}",
+          rev!.slice(0, 8),
+        ),
+      );
       close(dock);
     } catch (e: any) {
       setRestoring(false);
@@ -68,11 +74,11 @@ function PreviewBody({ preview }: { preview: RevisionPreview }) {
         <span class="sb-revision-preview-title">{preview.header}</span>
         {diff !== undefined && canShowContent && (
           <SegmentedControl
-            items={MODES}
+            items={MODES.map((mode) => ({ label: t(mode.label) }))}
             activeIndex={showContent ? 1 : 0}
             onPick={(i) => setShowContent(i === 1)}
             takeFocus
-            ariaLabel="Preview mode"
+            ariaLabel={t("Preview mode")}
           />
         )}
       </div>
@@ -80,9 +86,9 @@ function PreviewBody({ preview }: { preview: RevisionPreview }) {
       <pre class="sb-revision-preview-body">
         {showContent ? (
           contentFailed ? (
-            "Could not load full content."
+            t("Could not load full content.")
           ) : (
-            (content ?? "Loading…")
+            (content ?? t("Loading…"))
           )
         ) : (
           <DiffBody diff={diff!} />
@@ -90,11 +96,11 @@ function PreviewBody({ preview }: { preview: RevisionPreview }) {
       </pre>
       <div class="sb-revision-preview-footer">
         <Button buttonRef={closeRef} onClick={() => close(dock)}>
-          Close
+          {t("Close")}
         </Button>
         {canRestore && (
           <Button variant="primary" disabled={restoring} onClick={restore}>
-            Restore
+            {t("Restore")}
           </Button>
         )}
       </div>

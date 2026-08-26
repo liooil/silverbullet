@@ -6,6 +6,7 @@ import {
   Checkbox,
   Input,
 } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import {
   createToken,
   createUser,
@@ -57,14 +58,14 @@ export function UserList({
       {/* No heading: this screen is only ever reached from the tab bar, which
           already names it. See SpaceList for the non-admin case. */}
       {error && <Alert variant="error">{error}</Alert>}
-      {!loaded && <p>Loading…</p>}
-      {loaded && Object.keys(users).length === 0 && <p>No users yet.</p>}
+      {!loaded && <p>{t("Loading…")}</p>}
+      {loaded && Object.keys(users).length === 0 && <p>{t("No users yet.")}</p>}
       {loaded && Object.keys(users).length > 0 && (
         <table class="sb-user-table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Role</th>
+              <th>{t("Name")}</th>
+              <th>{t("Role")}</th>
               {/* Actions column; the header stays empty. */}
               <th></th>
             </tr>
@@ -80,15 +81,15 @@ export function UserList({
                       <a class="sb-user-link" href={href}>
                         {name}
                       </a>{" "}
-                      {name === currentUsername && <Badge>you</Badge>}
+                      {name === currentUsername && <Badge>{t("you")}</Badge>}
                     </td>
-                    <td>{user.admin ? "admin" : "user"}</td>
+                    <td>{t(user.admin ? "admin" : "user")}</td>
                     <td>
                       {/* Same destination as the name — an explicit control
                           for anyone who doesn't read the name as clickable,
                           mirroring the spaces list. */}
                       <a class="sb-button sb-user-edit" href={href}>
-                        Edit
+                        {t("Edit")}
                       </a>
                     </td>
                   </tr>
@@ -101,12 +102,16 @@ export function UserList({
         <div class="row">
           {oidc ? (
             <p class="sb-help-text">
-              Users are managed in the identity provider (Authentik) — this
-              list is read-only here.
+              {t(
+                "Users are managed in the identity provider (Authentik) — this list is read-only here.",
+              )}
             </p>
           ) : (
-            <a class="sb-button sb-button-primary" href={spacesUrl("/users/new")}>
-              Create user
+            <a
+              class="sb-button sb-button-primary"
+              href={spacesUrl("/users/new")}
+            >
+              {t("Create user")}
             </a>
           )}
         </div>
@@ -139,15 +144,15 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
           });
       }}
     >
-      <h1>Create user</h1>
+      <h1>{t("Create user")}</h1>
       {error && <Alert variant="error">{error}</Alert>}
-      <label for="new-user-username">Username</label>
+      <label for="new-user-username">{t("Username")}</label>
       <Input
         id="new-user-username"
         value={username}
         onInput={(event) => setUsername(event.currentTarget.value)}
       />
-      <label for="new-user-password">Password</label>
+      <label for="new-user-password">{t("Password")}</label>
       <Input
         id="new-user-password"
         type="password"
@@ -159,27 +164,29 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
           checked={admin}
           onChange={(event) => setAdmin(event.currentTarget.checked)}
         />{" "}
-        Admin
+        {t("Admin")}
       </label>
-      <label for="new-user-full-name">Full name</label>
+      <label for="new-user-full-name">{t("Full name")}</label>
       <Input
         id="new-user-full-name"
         value={fullName}
         onInput={(event) => setFullName(event.currentTarget.value)}
       />
-      <label for="new-user-email">Email</label>
+      <label for="new-user-email">{t("Email")}</label>
       <Input
         id="new-user-email"
         value={email}
         onInput={(event) => setEmail(event.currentTarget.value)}
       />
-      <p class="sb-help-text">Used to attribute changes in revision history.</p>
+      <p class="sb-help-text">
+        {t("Used to attribute changes in revision history.")}
+      </p>
       <div class="row">
         <Button type="submit" variant="primary">
-          Create user
+          {t("Create user")}
         </Button>
         <a class="sb-button" href={spacesUrl("/users")}>
-          Cancel
+          {t("Cancel")}
         </a>
       </div>
     </form>
@@ -240,29 +247,30 @@ export function UserDetail({
     }
   }
 
-  if (!loaded) return <p>Loading…</p>;
+  if (!loaded) return <p>{t("Loading…")}</p>;
   if (notFound) {
     return (
       <div>
-        <h1>User not found</h1>
+        <h1>{t("User not found")}</h1>
         <p>
-          <a href={spacesUrl("/users")}>Return to users</a>
+          <a href={spacesUrl("/users")}>{t("Return to users")}</a>
         </p>
       </div>
     );
   }
-  if (!user) return <Alert variant="error">{error || "User not found"}</Alert>;
+  if (!user)
+    return <Alert variant="error">{error || t("User not found")}</Alert>;
   const tokenNames = Object.keys(user.tokens);
   return (
     <div>
       <h1>
-        {username} {isSelf && <Badge>you</Badge>}
+        {username} {isSelf && <Badge>{t("you")}</Badge>}
       </h1>
       {error && <Alert variant="error">{error}</Alert>}
       <section>
-        <h2>Role</h2>
+        <h2>{t("Role")}</h2>
         {oidc ? (
-          <p>{user.admin ? "Administrator" : "User"}</p>
+          <p>{t(user.admin ? "Administrator" : "User")}</p>
         ) : (
           <label>
             <Checkbox
@@ -273,7 +281,9 @@ export function UserDetail({
                   isSelf &&
                   !admin &&
                   !confirm(
-                    `Remove admin rights from your own account "${username}"? Your session will lose admin access immediately.`,
+                    t(
+                      'Remove admin rights from your own account "{username}"? Your session will lose admin access immediately.',
+                    ).replace("{username}", username),
                   )
                 ) {
                   event.currentTarget.checked = true;
@@ -286,158 +296,171 @@ export function UserDetail({
                 });
               }}
             />{" "}
-            Administrator
+            {t("Administrator")}
           </label>
         )}
       </section>
       <section>
-        <h2>Profile</h2>
+        <h2>{t("Profile")}</h2>
         {oidc ? (
           <p class="sb-help-text">
-            Full name and email are managed in the identity provider
-            (Authentik).
+            {t(
+              "Full name and email are managed in the identity provider (Authentik).",
+            )}
           </p>
         ) : (
           <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void run(async () => {
-              await setUserProfile(username, fullName, email);
-              await reload();
-            });
-          }}
-        >
-          <label for="user-detail-full-name">Full name</label>
-          <Input
-            id="user-detail-full-name"
-            value={fullName}
-            onInput={(event) => setFullName(event.currentTarget.value)}
-          />
-          <label for="user-detail-email">Email</label>
-          <Input
-            id="user-detail-email"
-            value={email}
-            onInput={(event) => setEmail(event.currentTarget.value)}
-          />
-          <div class="row">
-            <Button type="submit" variant="primary">
-              Save
-            </Button>
-          </div>
-        </form>
-        )}
-      </section>
-      {!oidc && (
-        <>
-        <section>
-          <h2>Password</h2>
-        <div class="row">
-          <Input
-            type="password"
-            aria-label="New password"
-            placeholder="New password"
-            value={password}
-            onInput={(event) => setPassword(event.currentTarget.value)}
-          />
-          <Button
-            variant="primary"
-            onClick={() =>
+            onSubmit={(event) => {
+              event.preventDefault();
               void run(async () => {
-                await setUserPassword(username, password);
-                setPassword("");
-                if (isSelf) location.assign(loginUrlForUser(username));
-              })
-            }
-          >
-            Set password
-          </Button>
-        </div>
-      </section>
-      <section>
-        <h2>API tokens</h2>
-        {tokenNames.length === 0 && <p>No tokens.</p>}
-        {tokenNames.length > 0 && (
-          <ul class="sb-token-list">
-            {tokenNames.map((name) => (
-              <li key={name}>
-                <strong>{name}</strong>
-                <span>
-                  created{" "}
-                  {new Date(user.tokens[name].createdAt).toLocaleString()}
-                </span>
-                <Button
-                  onClick={() => {
-                    if (!confirm(`Revoke token "${name}" for "${username}"?`)) {
-                      return;
-                    }
-                    void run(async () => {
-                      await deleteToken(username, name);
-                      await reload();
-                    });
-                  }}
-                >
-                  Revoke
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div class="row">
-          <Input
-            aria-label="Token name"
-            placeholder="Token name"
-            value={tokenName}
-            onInput={(event) => setTokenName(event.currentTarget.value)}
-          />
-          <Button
-            variant="primary"
-            onClick={() => {
-              const name = tokenName.trim();
-              if (!name) return;
-              void run(async () => {
-                setShownToken(await createToken(username, name));
-                setTokenName("");
+                await setUserProfile(username, fullName, email);
                 await reload();
               });
             }}
           >
-            Create token
-          </Button>
-        </div>
-        {shownToken && (
-          <div class="sb-token-reveal">
-            <Alert variant="warning">
-              This token is shown only once — copy it now.
-            </Alert>
+            <label for="user-detail-full-name">{t("Full name")}</label>
             <Input
-              readOnly
-              value={shownToken}
-              onClick={(event) => event.currentTarget.select()}
+              id="user-detail-full-name"
+              value={fullName}
+              onInput={(event) => setFullName(event.currentTarget.value)}
             />
-            <Button onClick={() => setShownToken(undefined)}>Dismiss</Button>
-          </div>
+            <label for="user-detail-email">{t("Email")}</label>
+            <Input
+              id="user-detail-email"
+              value={email}
+              onInput={(event) => setEmail(event.currentTarget.value)}
+            />
+            <div class="row">
+              <Button type="submit" variant="primary">
+                {t("Save")}
+              </Button>
+            </div>
+          </form>
         )}
       </section>
-      <div class="sb-danger-zone">
-        <Button
-          variant="danger"
-          onClick={() => {
-            const message = isSelf
-              ? `Delete your own account "${username}"? You will be logged out immediately.`
-              : `Delete user "${username}"?`;
-            if (!confirm(message)) return;
-            void run(async () => {
-              await deleteUser(username);
-              // Deleting your own account ends the session, so that one has
-              // to be a real navigation out of the app.
-              if (isSelf) location.assign("/");
-              else navigate(spacesUrl("/users"));
-            });
-          }}
-        >
-          Delete user
-        </Button>
-      </div>
+      {!oidc && (
+        <>
+          <section>
+            <h2>{t("Password")}</h2>
+            <div class="row">
+              <Input
+                type="password"
+                aria-label={t("New password")}
+                placeholder={t("New password")}
+                value={password}
+                onInput={(event) => setPassword(event.currentTarget.value)}
+              />
+              <Button
+                variant="primary"
+                onClick={() =>
+                  void run(async () => {
+                    await setUserPassword(username, password);
+                    setPassword("");
+                    if (isSelf) location.assign(loginUrlForUser(username));
+                  })
+                }
+              >
+                {t("Set password")}
+              </Button>
+            </div>
+          </section>
+          <section>
+            <h2>{t("API tokens")}</h2>
+            {tokenNames.length === 0 && <p>{t("No tokens.")}</p>}
+            {tokenNames.length > 0 && (
+              <ul class="sb-token-list">
+                {tokenNames.map((name) => (
+                  <li key={name}>
+                    <strong>{name}</strong>
+                    <span>
+                      {t("created")}{" "}
+                      {new Date(user.tokens[name].createdAt).toLocaleString()}
+                    </span>
+                    <Button
+                      onClick={() => {
+                        if (
+                          !confirm(
+                            t('Revoke token "{token}" for "{username}"?')
+                              .replace("{token}", name)
+                              .replace("{username}", username),
+                          )
+                        ) {
+                          return;
+                        }
+                        void run(async () => {
+                          await deleteToken(username, name);
+                          await reload();
+                        });
+                      }}
+                    >
+                      {t("Revoke")}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div class="row">
+              <Input
+                aria-label={t("Token name")}
+                placeholder={t("Token name")}
+                value={tokenName}
+                onInput={(event) => setTokenName(event.currentTarget.value)}
+              />
+              <Button
+                variant="primary"
+                onClick={() => {
+                  const name = tokenName.trim();
+                  if (!name) return;
+                  void run(async () => {
+                    setShownToken(await createToken(username, name));
+                    setTokenName("");
+                    await reload();
+                  });
+                }}
+              >
+                {t("Create token")}
+              </Button>
+            </div>
+            {shownToken && (
+              <div class="sb-token-reveal">
+                <Alert variant="warning">
+                  {t("This token is shown only once — copy it now.")}
+                </Alert>
+                <Input
+                  readOnly
+                  value={shownToken}
+                  onClick={(event) => event.currentTarget.select()}
+                />
+                <Button onClick={() => setShownToken(undefined)}>
+                  {t("Dismiss")}
+                </Button>
+              </div>
+            )}
+          </section>
+          <div class="sb-danger-zone">
+            <Button
+              variant="danger"
+              onClick={() => {
+                const message = (
+                  isSelf
+                    ? t(
+                        'Delete your own account "{username}"? You will be logged out immediately.',
+                      )
+                    : t('Delete user "{username}"?')
+                ).replace("{username}", username);
+                if (!confirm(message)) return;
+                void run(async () => {
+                  await deleteUser(username);
+                  // Deleting your own account ends the session, so that one has
+                  // to be a real navigation out of the app.
+                  if (isSelf) location.assign("/");
+                  else navigate(spacesUrl("/users"));
+                });
+              }}
+            >
+              {t("Delete user")}
+            </Button>
+          </div>
         </>
       )}
     </div>

@@ -9,6 +9,7 @@ import {
   Select,
   UrlPrefixInput,
 } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { adminApi, getServerInfo, listUsers } from "../api.ts";
 import { FolderPicker } from "../FolderPicker.tsx";
 import {
@@ -159,6 +160,13 @@ export function SpaceForm({
   }, []);
   const runtimeApiUnavailable =
     runtimeApiUnavailableReason(runtimeAvailability);
+  const runtimeApiUnavailableText = runtimeApiUnavailable?.startsWith(
+    "Unavailable: ",
+  )
+    ? `${t("Unavailable:")} ${runtimeApiUnavailable.slice("Unavailable: ".length)}`
+    : runtimeApiUnavailable
+      ? t(runtimeApiUnavailable)
+      : null;
 
   return (
     <form
@@ -216,9 +224,9 @@ export function SpaceForm({
         }
       }}
     >
-      <h1>{id ? "Edit space" : "Create space"}</h1>
+      <h1>{t(id ? "Edit space" : "Create space")}</h1>
       <FieldErrors errors={errors} />
-      <label for="space-name">Name</label>
+      <label for="space-name">{t("Name")}</label>
       <Input
         id="space-name"
         value={name}
@@ -228,7 +236,7 @@ export function SpaceForm({
           onNameChange(newName);
         }}
       />
-      <label for="space-bind-type">Binding</label>
+      <label for="space-bind-type">{t("Binding")}</label>
       <Select
         id="space-bind-type"
         value={bindType}
@@ -236,11 +244,11 @@ export function SpaceForm({
           setBindType(e.currentTarget.value as "prefix" | "host")
         }
       >
-        <option value="prefix">URL prefix (this host)</option>
-        <option value="host">Hostname</option>
+        <option value="prefix">{t("URL prefix (this host)")}</option>
+        <option value="host">{t("Hostname")}</option>
       </Select>
       <label for="space-bind-value">
-        {bindType === "prefix" ? "Prefix" : "Hostname"}
+        {t(bindType === "prefix" ? "Prefix" : "Hostname")}
       </label>
       {bindType === "prefix" ? (
         <UrlPrefixInput
@@ -268,22 +276,25 @@ export function SpaceForm({
       {bindType === "host" && hostStatus && (
         <Fragment>
           {hostStatus === "verified" && (
-            <span class="sb-spaces-ok">✓ hostname reaches this server</span>
+            <span class="sb-spaces-ok">
+              {t("✓ hostname reaches this server")}
+            </span>
           )}
           {hostStatus === "mismatch" && (
             <span class="sb-spaces-error">
-              hostname reaches a different server
+              {t("hostname reaches a different server")}
             </span>
           )}
           {hostStatus === "unreachable" && (
             <span class="sb-spaces-warn">
-              could not verify: hostname does not reach this server from your
-              browser (DNS or proxy not set up yet?)
+              {t(
+                "could not verify: hostname does not reach this server from your browser (DNS or proxy not set up yet?)",
+              )}
             </span>
           )}
         </Fragment>
       )}
-      <label for="space-folder">Folder</label>
+      <label for="space-folder">{t("Folder")}</label>
       <FolderPicker
         id="space-folder"
         value={folder}
@@ -297,12 +308,12 @@ export function SpaceForm({
         // subdirectories (the picker's default).
         browseStart={folderTouched ? undefined : "spaces"}
       />
-      <h3>Access</h3>
+      <h3>{t("Access")}</h3>
       <fieldset class="sb-member-list">
-        <legend>Members</legend>
+        <legend>{t("Members")}</legend>
         {usersError && (
           <Alert variant="error">
-            Could not load users —{" "}
+            {t("Could not load users —")}{" "}
             <a
               href="#"
               onClick={(e) => {
@@ -310,12 +321,12 @@ export function SpaceForm({
                 loadUsers();
               }}
             >
-              retry
+              {t("retry")}
             </a>
           </Alert>
         )}
         {!usersError && Object.keys(users).length === 0 && (
-          <p>No other users yet — create some in the Users tab.</p>
+          <p>{t("No other users yet — create some in the Users tab.")}</p>
         )}
         {Object.entries(users)
           .sort((a, b) => a[0].localeCompare(b[0]))
@@ -335,42 +346,43 @@ export function SpaceForm({
                 }}
               />{" "}
               {username}
-              {u.admin && <Badge>admin</Badge>}
+              {u.admin && <Badge>{t("admin")}</Badge>}
             </label>
           ))}
       </fieldset>
-      <h3>Revisions</h3>
-      <label for="space-revisions">Mode</label>
+      <h3>{t("Revisions")}</h3>
+      <label for="space-revisions">{t("Mode")}</label>
       <Select
         id="space-revisions"
         value={revisions}
         onChange={(e) => setRevisions(e.currentTarget.value as RevisionsMode)}
       >
         <option value="disabled">
-          Disabled — revision support switched off entirely
+          {t("Disabled — revision support switched off entirely")}
         </option>
         <option value="managed">
-          Managed — SilverBullet periodically commits automatically
+          {t("Managed — SilverBullet periodically commits automatically")}
         </option>
         <option value="unmanaged">
-          Unmanaged — show revisions only, no auto commit
+          {t("Unmanaged — show revisions only, no auto commit")}
         </option>
       </Select>
-      <h3>Options</h3>
+      <h3>{t("Options")}</h3>
       <label>
         <Checkbox
           checked={isPublic}
           onChange={(e) => setIsPublic(e.currentTarget.checked)}
         />{" "}
-        Public (no login required)
+        {t("Public (no login required)")}
       </label>
       {/* Kept next to the toggle that causes it: a warning about the
           selected combination is useless where you cannot see the
           checkboxes it refers to. */}
       {isPublic && !readOnly && (
         <Alert variant="warning">
-          Anyone can read AND EDIT this space without logging in — intended for
-          auth-proxy deployments.
+          {t(
+            "Anyone can read AND EDIT this space without logging in — intended for auth-proxy deployments.",
+          )}
         </Alert>
       )}
       <label>
@@ -378,23 +390,23 @@ export function SpaceForm({
           checked={readOnly}
           onChange={(e) => setReadOnly(e.currentTarget.checked)}
         />{" "}
-        Read-only
+        {t("Read-only")}
       </label>
       <label>
         <Checkbox
           checked={shellEnabled}
           onChange={(e) => setShellEnabled(e.currentTarget.checked)}
         />{" "}
-        Enable shell commands
+        {t("Enable shell commands")}
       </label>
       {/* Only meaningful while shell commands are on, so it appears with
           them rather than sitting there greyed out. */}
       {shellEnabled && (
         <Fragment>
           <label for="space-shell-whitelist">
-            Allowed commands
+            {t("Allowed commands")}
             <span class="sb-help-text">
-              Space-separated. Leave empty to allow every command.
+              {t("Space-separated. Leave empty to allow every command.")}
             </span>
           </label>
           <Input
@@ -416,12 +428,12 @@ export function SpaceForm({
           disabled={runtimeApiUnavailable !== null}
           onChange={(e) => setRuntimeApi(e.currentTarget.checked)}
         />{" "}
-        Enable runtime API
-        {runtimeApiUnavailable && (
-          <span class="sb-help-text">{runtimeApiUnavailable}</span>
+        {t("Enable runtime API")}
+        {runtimeApiUnavailableText && (
+          <span class="sb-help-text">{runtimeApiUnavailableText}</span>
         )}
       </label>
-      <label for="space-index-page">Index page</label>
+      <label for="space-index-page">{t("Index page")}</label>
       <Input
         id="space-index-page"
         value={indexPage}
@@ -433,10 +445,10 @@ export function SpaceForm({
           variant="primary"
           disabled={saveState === "saving"}
         >
-          {saveState === "saving" ? "Saving…" : id ? "Save" : "Create"}
+          {t(saveState === "saving" ? "Saving…" : id ? "Save" : "Create")}
         </Button>
         <a class="sb-button" href={cancelHref}>
-          Cancel
+          {t("Cancel")}
         </a>
       </div>
       {id && (
@@ -446,7 +458,9 @@ export function SpaceForm({
             onClick={async () => {
               if (
                 !confirm(
-                  `Remove "${initial?.name ?? id}" from the server? Files on disk are kept.`,
+                  t(
+                    'Remove "{space}" from the server? Files on disk are kept.',
+                  ).replace("{space}", initial?.name ?? id),
                 )
               ) {
                 return;
@@ -467,7 +481,7 @@ export function SpaceForm({
               }
             }}
           >
-            Delete space
+            {t("Delete space")}
           </Button>
         </div>
       )}

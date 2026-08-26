@@ -1,5 +1,6 @@
 import type { RuntimeAvailability } from "./runtime_availability.ts";
 import type { FieldError, ProfileInfo, UserInfo } from "./types.ts";
+import { t } from "../i18n.ts";
 
 export async function api(
   method: string,
@@ -47,11 +48,11 @@ export function formatApiError(e: unknown): string {
   if (Array.isArray(e)) {
     return e
       .map((fe: FieldError) =>
-        fe.field ? `${fe.field}: ${fe.message}` : fe.message,
+        fe.field ? `${t(fe.field)}: ${t(fe.message)}` : t(fe.message),
       )
       .join(", ");
   }
-  return "Request failed";
+  return t("Request failed");
 }
 
 /** Server-level facts for admin screens. See `RuntimeAvailability`. */

@@ -6,6 +6,7 @@ import {
 } from "@silverbulletmd/silverbullet/syscalls";
 import { isMetaTag } from "@silverbulletmd/silverbullet/lib/tags";
 import type { ObjectValue } from "@silverbulletmd/silverbullet/type/index";
+import { t } from "../../i18n.ts";
 import type { Decoration } from "../types.ts";
 import { baseMeta, type BuiltinView, INDEX_REFRESH_EVENTS } from "./types.ts";
 
@@ -225,7 +226,11 @@ export const pagePicker: BuiltinView<PageObj> = {
     decorations: (obj) => {
       if (obj.isAspiring) {
         return [
-          { text: "Create", position: "right", cssClass: "sb-nav-chip-hint" },
+          {
+            text: t("Create"),
+            position: "right",
+            cssClass: "sb-nav-chip-hint",
+          },
         ];
       }
       const chips = hashtagChips(obj);

@@ -29,6 +29,8 @@ export type TreeViewProps = {
   selectedPath?: string;
   phrase?: string;
   showEmpty: boolean;
+  /** 空树仍需显示结果状态时使用的文案。 */
+  emptyLabel?: string;
   separator: string;
   /** Whether rows are drag sources / drop targets at all. */
   canDrag: boolean;
@@ -56,6 +58,7 @@ export function TreeView({
   selectedPath,
   phrase,
   showEmpty,
+  emptyLabel = "No results",
   separator,
   canDrag,
   actions,
@@ -204,7 +207,7 @@ export function TreeView({
   }
 
   if (tree.children.length === 0) {
-    return showEmpty ? <div class="sb-nav-empty">No results</div> : null;
+    return showEmpty ? <div class="sb-nav-empty">{emptyLabel}</div> : null;
   }
 
   return (

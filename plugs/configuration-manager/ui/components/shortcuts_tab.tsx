@@ -5,6 +5,7 @@ import { useShortcuts } from "../editors_context.tsx";
 import { ChordChips, cls } from "./chord_display.tsx";
 import { RecordingChord } from "./recording_chord.tsx";
 import { Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../../../client/i18n.ts";
 
 type RecordingTarget = { name: string; slot: number } | null;
 
@@ -28,7 +29,7 @@ function ShortcutCell({
       {binding && (
         <button
           class="cfg-slot-delete"
-          title="Remove this binding"
+          title={t("Remove this binding")}
           onClick={(e) => {
             e.stopPropagation();
             shortcuts.deleteSlot(name, slot);
@@ -111,7 +112,7 @@ function ShortcutRow({
           {bindings.length > 0 && (
             <button
               class="cfg-add-alternate"
-              title="Add an alternate key binding for this command"
+              title={t("Add an alternate key binding for this command")}
               disabled={!!rec}
               onClick={() =>
                 setRecording({ name, slot: shortcuts.alternateSlot(name) })
@@ -129,7 +130,7 @@ function ShortcutRow({
           onClick={() => shortcuts.reset(name)}
         >
           <RotateCcw size={12} />
-          Reset
+          {t("Reset")}
         </button>
       </td>
     </tr>
@@ -159,15 +160,15 @@ export function ShortcutsTab() {
       <Input
         class="cfg-search"
         type="text"
-        placeholder="Filter commands..."
+        placeholder={t("Filter commands...")}
         value={search}
         onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
       />
       <table id="cfg-shortcuts-table">
         <thead>
           <tr>
-            <th>Command</th>
-            <th>{cfg.isMac ? "Shortcut" : "Key Binding"}</th>
+            <th>{t("Command")}</th>
+            <th>{t(cfg.isMac ? "Shortcut" : "Key Binding")}</th>
             <th></th>
           </tr>
         </thead>
