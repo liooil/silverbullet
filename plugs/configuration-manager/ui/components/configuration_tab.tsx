@@ -5,6 +5,7 @@ import { useConfig } from "../editors_context.tsx";
 import { cls } from "./chord_display.tsx";
 import { Checkbox, Input, Select } from "@silverbulletmd/silverbullet/ui";
 import type { UiSchema } from "../schema.ts";
+import { t } from "../../../../client/i18n.ts";
 
 function Control({
   path,
@@ -35,7 +36,7 @@ function Control({
       >
         {schema.enum.map((opt: string) => (
           <option key={opt} value={opt} selected={opt === value}>
-            {opt}
+            {t(opt)}
           </option>
         ))}
       </Select>
@@ -66,7 +67,7 @@ function Control({
       />
     );
   }
-  return <span class="cfg-hint">Configure manually in CONFIG</span>;
+  return <span class="cfg-hint">{t("Configure manually in CONFIG")}</span>;
 }
 
 function Field({ path, schema }: { path: string; schema: any }) {
@@ -75,9 +76,9 @@ function Field({ path, schema }: { path: string; schema: any }) {
   return (
     <div class="cfg-field">
       <div class="cfg-field-info">
-        <div class="cfg-field-label">{schema.ui?.label || path}</div>
+        <div class="cfg-field-label">{t(schema.ui?.label || path)}</div>
         {schema.description && (
-          <div class="cfg-field-description">{schema.description}</div>
+          <div class="cfg-field-description">{t(schema.description)}</div>
         )}
       </div>
       <div class="cfg-field-control">
@@ -88,11 +89,11 @@ function Field({ path, schema }: { path: string; schema: any }) {
         />
         <button
           class={cls({ "cfg-field-reset": true, hidden: !modified })}
-          title="Reset to default"
+          title={t("Reset to default")}
           onClick={() => config.resetField(path)}
         >
           <RotateCcw size={12} />
-          Reset
+          {t("Reset")}
         </button>
       </div>
     </div>
@@ -103,7 +104,9 @@ function fieldMatches(path: string, schema: any, query: string): boolean {
   if (!query) return true;
   const label = schema.ui?.label || path;
   const description = schema.description || "";
-  return `${label} ${description} ${path}`.toLowerCase().includes(query);
+  return `${label} ${description} ${t(label)} ${t(description)} ${path}`
+    .toLowerCase()
+    .includes(query);
 }
 
 function Category({
@@ -121,8 +124,10 @@ function Category({
   const description = cfg.categories?.[name]?.description;
   return (
     <div class="cfg-category">
-      <h2 class="cfg-category-title">{name}</h2>
-      {description && <div class="cfg-category-description">{description}</div>}
+      <h2 class="cfg-category-title">{t(name)}</h2>
+      {description && (
+        <div class="cfg-category-description">{t(description)}</div>
+      )}
       {visible.map((f) => (
         <Field key={f.path} path={f.path} schema={f.schema} />
       ))}
@@ -146,7 +151,7 @@ export function ConfigurationTab() {
         inputRef={inputRef}
         class="cfg-search"
         type="text"
-        placeholder="Filter configuration options..."
+        placeholder={t("Filter configuration options...")}
         value={search}
         onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
       />

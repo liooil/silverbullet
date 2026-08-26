@@ -1,4 +1,5 @@
 import { Button, Input, Select } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../../i18n.ts";
 import { FolderPicker } from "../../FolderPicker.tsx";
 import { FieldErrors } from "../../space_fields.tsx";
 import type { Binding, FieldError, RevisionsMode } from "../../types.ts";
@@ -40,8 +41,8 @@ export function SpaceStep({
         onSubmit();
       }}
     >
-      <h1>Create your first space</h1>
-      <p class="sb-help-text">Step 2 of 2</p>
+      <h1>{t("Create your first space")}</h1>
+      <p class="sb-help-text">{t("Step 2 of 2")}</p>
       <FieldErrors errors={errors} />
       <label for="setup-primary-url">Server URL</label>
       <Input
@@ -54,7 +55,7 @@ export function SpaceStep({
       <p class="sb-help-text">
         Confirm the public origin for server management and sign-in.
       </p>
-      <label for="setup-space-name">Name of your first space</label>
+      <label for="setup-space-name">{t("Name of your first space")}</label>
       <Input
         id="setup-space-name"
         value={values.name}
@@ -66,7 +67,7 @@ export function SpaceStep({
         spaces={[]}
         onInput={onBindingChange}
       />
-      <label for="setup-folder">Folder</label>
+      <label for="setup-folder">{t("Folder")}</label>
       <FolderPicker
         id="setup-folder"
         value={values.folder}
@@ -94,9 +95,9 @@ export function SpaceStep({
         </option>
       </Select>
       <div class="row">
-        <Button onClick={onBack}>Back</Button>
+        <Button onClick={onBack}>{t("Back")}</Button>
         <Button type="submit" variant="primary" disabled={busy}>
-          Finish setup
+          {t("Finish setup")}
         </Button>
       </div>
     </form>

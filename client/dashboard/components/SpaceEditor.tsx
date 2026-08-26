@@ -6,6 +6,7 @@ import {
   useState,
 } from "preact/hooks";
 import { Alert, SectionNav } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { adminApi, formatApiError } from "../api.ts";
 import { spaceUrl } from "../bindings.ts";
 import { setNavigationGuard, useNavigate } from "../navigation.ts";
@@ -116,12 +117,14 @@ export function SpaceEditor({
   );
 
   if (!loaded)
-    return <p class="sb-management-main sb-management-status">Loading…</p>;
+    return (
+      <p class="sb-management-main sb-management-status">{t("Loading…")}</p>
+    );
   if (notFound)
     return (
       <div class="sb-management-main sb-management-status">
-        <h1>Space not found</h1>
-        <a href={dashboardUrl("/")}>Return to spaces</a>
+        <h1>{t("Space not found")}</h1>
+        <a href={dashboardUrl("/")}>{t("Return to spaces")}</a>
       </div>
     );
   if (error && !space)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { Button, Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../i18n.ts";
 
 export function Prompt({
   message,
@@ -29,7 +30,7 @@ export function Prompt({
       }}
     >
       <div className="sb-prompt">
-        <label>{message}</label>
+        <label>{t(message)}</label>
         <Input
           inputRef={inputRef}
           class="sb-prompt-input"
@@ -47,7 +48,7 @@ export function Prompt({
               callback();
             }}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -58,7 +59,7 @@ export function Prompt({
               callback(text);
             }}
           >
-            Ok
+            {t("Ok")}
           </Button>
         </div>
       </div>
@@ -88,7 +89,7 @@ export function Confirm({
       }}
     >
       <div className="sb-prompt">
-        <label>{message}</label>
+        <label>{t(message)}</label>
         <div className="sb-prompt-buttons">
           <Button
             shortcut="esc"
@@ -98,7 +99,7 @@ export function Confirm({
               callback(false);
             }}
           >
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             buttonRef={okButtonRef}
@@ -111,7 +112,7 @@ export function Confirm({
               callback(true);
             }}
           >
-            Ok
+            {t("Ok")}
           </Button>
         </div>
       </div>

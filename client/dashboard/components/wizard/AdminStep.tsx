@@ -1,4 +1,5 @@
 import { Button, Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../../i18n.ts";
 import { FieldErrors } from "../../space_fields.tsx";
 import type { FieldError } from "../../types.ts";
 import type { AdminValues } from "../../wizard.ts";
@@ -28,16 +29,15 @@ export function AdminStep({
         onSubmit();
       }}
     >
-      <h1>Welcome to SilverBullet!</h1>
-      <p class="sb-help-text">Step 1 of 2</p>
+      <h1>{t("Welcome to SilverBullet!")}</h1>
+      <p class="sb-help-text">{t("Step 1 of 2")}</p>
       <p>
-        This server has not been configured yet. DO NOT PANIC! It only takes two
-        quick steps: first creating an administrator account, then configuring
-        your first space. You can add more spaces and users later (if you were
-        so to desire).
+        {t(
+          "This server has not been configured yet. DO NOT PANIC! It only takes two quick steps: first creating an administrator account, then configuring your first space. You can add more spaces and users later (if you were so to desire).",
+        )}
       </p>
       <FieldErrors errors={errors} />
-      <label for="setup-username">Username</label>
+      <label for="setup-username">{t("Username")}</label>
       <Input
         id="setup-username"
         autocapitalize="off"
@@ -52,7 +52,7 @@ export function AdminStep({
         purely for admin purposes. You can add additional regular user accounts
         (with fewer permissions) later.
       </p>
-      <label for="setup-password">Password</label>
+      <label for="setup-password">{t("Password")}</label>
       <Input
         id="setup-password"
         type="password"
@@ -60,7 +60,7 @@ export function AdminStep({
         value={values.password}
         onInput={(e) => onChange({ password: e.currentTarget.value })}
       />
-      <label for="setup-password2">Repeat password</label>
+      <label for="setup-password2">{t("Repeat password")}</label>
       <Input
         id="setup-password2"
         type="password"
@@ -68,7 +68,7 @@ export function AdminStep({
         value={values.password2}
         onInput={(e) => onChange({ password2: e.currentTarget.value })}
       />
-      <label for="setup-full-name">Full name (optional)</label>
+      <label for="setup-full-name">{t("Full name (optional)")}</label>
       <Input
         id="setup-full-name"
         autocomplete="name"
@@ -76,10 +76,11 @@ export function AdminStep({
         onInput={(e) => onChange({ fullName: e.currentTarget.value })}
       />
       <p class="sb-help-text">
-        Full name and email are used to attribute changes in revision history
-        only.
+        {t(
+          "Full name and email are used to attribute changes in revision history only.",
+        )}
       </p>
-      <label for="setup-email">Email (optional)</label>
+      <label for="setup-email">{t("Email (optional)")}</label>
       <Input
         id="setup-email"
         type="email"
@@ -92,7 +93,7 @@ export function AdminStep({
       />
       <div class="row">
         <Button type="submit" variant="primary" disabled={busy}>
-          Continue
+          {t("Continue")}
         </Button>
       </div>
     </form>

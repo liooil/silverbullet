@@ -4,6 +4,7 @@ import { HoverTracker, resolveHover } from "../../../../plug-api/ui/hover.ts";
 import { revealInClosest } from "../../../../plug-api/ui/scroll.ts";
 import type { RankedRow, RowStates } from "../engine.ts";
 import type { ActionMeta } from "../../types.ts";
+import { t } from "../../../i18n.ts";
 import { RowItem } from "./row_item.tsx";
 
 export function ListView({
@@ -69,7 +70,7 @@ export function ListView({
 
   if (rows.length === 0) {
     return showEmpty ? (
-      <div className="sb-nav-empty">{emptyText ?? "No results"}</div>
+      <div className="sb-nav-empty">{emptyText ?? t("No results")}</div>
     ) : null;
   }
 

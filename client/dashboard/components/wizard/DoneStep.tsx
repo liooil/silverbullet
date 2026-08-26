@@ -1,5 +1,6 @@
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../../i18n.ts";
 
 /** How long to wait for the hot-swap before assuming the server won't come up. */
 const MAX_ATTEMPTS = 60;
@@ -62,15 +63,16 @@ export function DoneStep({ target }: { target: string }) {
 
   return (
     <Fragment>
-      <h1>Setup complete</h1>
+      <h1>{t("Setup complete")}</h1>
       {pollExhausted ? (
         <p>
-          The server is taking longer than expected — it may have failed to
-          start. Check the server logs, then reload this page.{" "}
+          {t(
+            "The server is taking longer than expected — it may have failed to start. Check the server logs, then reload this page.",
+          )}{" "}
           <a href={target}>{target}</a>
         </p>
       ) : (
-        <p>Setup complete — taking you to server management…</p>
+        <p>{t("Setup complete — taking you to server management…")}</p>
       )}
     </Fragment>
   );

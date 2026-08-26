@@ -9,6 +9,7 @@ import { useServerName } from "../server_name.ts";
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Alert, Button, SectionNav } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { formatApiError, getSession } from "../api.ts";
 import {
   NavigateProvider,
@@ -172,7 +173,7 @@ export function App() {
       });
   }, []);
 
-  if (auth.phase === "loading") return <p>Loading…</p>;
+  if (auth.phase === "loading") return <p>{t("Loading…")}</p>;
   if (auth.phase === "error") {
     return <Alert variant="error">{auth.message}</Alert>;
   }
@@ -230,7 +231,7 @@ export function App() {
         </header>
         <aside class="sb-management-sidebar">
           <SectionNav
-            label="Sections"
+            label={t("Sections")}
             collapse={false}
             active={
               onSpacesTab
@@ -244,12 +245,12 @@ export function App() {
             navClass="sb-management-nav"
             itemClass="sb-management-nav-item"
             items={[
-              { id: "spaces", label: "Spaces", href: dashboardUrl("/") },
+              { id: "spaces", label: t("Spaces"), href: dashboardUrl("/") },
               ...(auth.admin
                 ? [
                     {
                       id: "users",
-                      label: "Users",
+                      label: t("Users"),
                       href: dashboardUrl("/users"),
                     },
                   ]
@@ -277,10 +278,10 @@ export function App() {
           if (!screen || (screen.admin && !auth.admin)) {
             return (
               <div class="sb-management-main">
-                <h1>Not found</h1>
-                <p>This page does not exist.</p>
+                <h1>{t("Not found")}</h1>
+                <p>{t("This page does not exist.")}</p>
                 <p>
-                  <a href={dashboardUrl("/")}>Return to spaces</a>
+                  <a href={dashboardUrl("/")}>{t("Return to spaces")}</a>
                 </p>
               </div>
             );

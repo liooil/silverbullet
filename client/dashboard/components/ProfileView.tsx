@@ -1,5 +1,6 @@
 import { Alert, Button, Input, Field } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { formatApiError, getProfile, setProfile } from "../api.ts";
 import { SaveConfirmation, useNotification } from "../notifications.tsx";
 import type { ProfileInfo } from "../types.ts";
@@ -50,13 +51,13 @@ export function ProfileView({
     return (
       <>
         <header class="sb-management-heading">
-          <h1>Profile</h1>
+          <h1>{t("Profile")}</h1>
         </header>
-        <p>Loading…</p>
+        <p>{t("Loading…")}</p>
       </>
     );
   if (!profile)
-    return <Alert variant="error">{error || "Profile not found"}</Alert>;
+    return <Alert variant="error">{error || t("Profile not found")}</Alert>;
 
   return (
     <form
@@ -64,7 +65,7 @@ export function ProfileView({
         event.preventDefault();
         void run(async () => {
           await setProfile(fullName, email);
-          notify("Saved.");
+          notify(t("Saved."));
         });
       }}
     >
@@ -74,10 +75,10 @@ export function ProfileView({
       <SaveConfirmation scope="profile" />
       {error && <Alert variant="error">{error}</Alert>}
       <p class="sb-help-text">
-        Used for revision history and collaboration features.
+        {t("Used for revision history and collaboration features.")}
       </p>
 
-      <Field label="Full name">
+      <Field label={t("Full name")}>
         <Input
           id="profile-full-name"
           value={fullName}
@@ -86,7 +87,7 @@ export function ProfileView({
           }}
         />
       </Field>
-      <Field label="Email">
+      <Field label={t("Email")}>
         <Input
           id="profile-email"
           value={email}
@@ -97,7 +98,7 @@ export function ProfileView({
       </Field>
       <div class="row">
         <Button type="submit" variant="primary">
-          Save
+          {t("Save")}
         </Button>
       </div>
     </form>

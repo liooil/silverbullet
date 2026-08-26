@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { api } from "../api.ts";
 import { useSlugDefaults } from "../space_fields.tsx";
 import type { Binding, FieldError, RevisionsMode } from "../types.ts";
@@ -101,13 +102,15 @@ export function Wizard() {
       setStep("done");
     } catch (errs) {
       setErrors(
-        Array.isArray(errs) ? errs : [{ field: "", message: "Request failed" }],
+        Array.isArray(errs)
+          ? errs
+          : [{ field: "", message: t("Request failed") }],
       );
       setBusy(false);
     }
   }
 
-  if (!loaded) return <p>Loading…</p>;
+  if (!loaded) return <p>{t("Loading…")}</p>;
 
   switch (step) {
     case "admin":

@@ -5,6 +5,7 @@ import {
   SlidersIcon,
   ButtonLink,
 } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { api, formatApiError } from "../api.ts";
 import { bindingLabel, spaceEntryUrl } from "../bindings.ts";
 import { dashboardUrl } from "../routes.ts";
@@ -95,10 +96,10 @@ export function SpaceList({
   return (
     <div>
       <header class="sb-management-heading">
-        <h1>Spaces</h1>
+        <h1>{t("Spaces")}</h1>
         {admin && (
           <a class="sb-button sb-button-primary" href={dashboardUrl("/new")}>
-            Create space
+            {t("Create space")}
           </a>
         )}
       </header>
@@ -115,12 +116,12 @@ export function SpaceList({
         onKeyDown={handleKey}
       />
       {error && <Alert variant="error">{error}</Alert>}
-      {!loaded && <p>Loading…</p>}
+      {!loaded && <p>{t("Loading…")}</p>}
       {loaded && spaces.length === 0 && (
         <p>
           {admin
-            ? "No spaces yet — create your first space."
-            : "You don't have access to any spaces yet."}
+            ? t("No spaces yet — create your first space.")
+            : t("You don't have access to any spaces yet.")}
         </p>
       )}
       {loaded && spaces.length > 0 && filtered.length === 0 && (

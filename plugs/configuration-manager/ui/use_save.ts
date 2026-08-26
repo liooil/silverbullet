@@ -1,6 +1,7 @@
 import { useCallback, useState } from "preact/hooks";
 import * as editor from "../../../plug-api/syscalls/editor.ts";
 import * as system from "../../../plug-api/syscalls/system.ts";
+import { t } from "../../../client/i18n.ts";
 import type { ConfigEditor } from "./use_config_editor.ts";
 import type { ShortcutEditor } from "./use_shortcut_editor.ts";
 
@@ -22,7 +23,7 @@ export function useSave(config: ConfigEditor, shortcuts: ShortcutEditor) {
       await editor.focus();
     } catch (e: any) {
       console.error("Save failed:", e);
-      setError(`Failed to save: ${e.message}`);
+      setError(`${t("Failed to save:")} ${e.message}`);
       setSaving(false);
     }
   }, [saving, config, shortcuts]);

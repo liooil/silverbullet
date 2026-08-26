@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../i18n.ts";
 
 /**
  * Reusable server-side folder picker shared by the setup wizard
@@ -123,13 +124,13 @@ export function FolderPicker({
     if (!value || !status) return null;
     if (status.status === "exists") {
       return status.writable ? (
-        <span class="sb-dashboard-ok">✓ directory exists</span>
+        <span class="sb-dashboard-ok">✓ {t("directory exists")}</span>
       ) : (
-        <span class="sb-dashboard-error">not writable</span>
+        <span class="sb-dashboard-error">{t("not writable")}</span>
       );
     }
-    if (status.status === "missing") return <span>will be created</span>;
-    return <span class="sb-dashboard-error">not a directory</span>;
+    if (status.status === "missing") return <span>{t("will be created")}</span>;
+    return <span class="sb-dashboard-error">{t("not a directory")}</span>;
   }
 
   return (
@@ -151,7 +152,7 @@ export function FolderPicker({
             setBrowsePath(start);
           }}
         >
-          {browsing ? "Close" : "Browse…"}
+          {t(browsing ? "Close" : "Browse…")}
         </button>
       </div>
       {browsing && (
@@ -169,14 +170,14 @@ export function FolderPicker({
                   class="sb-link-button"
                   onClick={() => navigate(c.target)}
                 >
-                  {c.label}
+                  {i === 0 ? t(c.label) : c.label}
                 </button>
               </Fragment>
             ))}
           </div>
           <ul class="sb-folder-dirs">
             {browseDirs.length === 0 && (
-              <li class="sb-folder-empty">No subdirectories</li>
+              <li class="sb-folder-empty">{t("No subdirectories")}</li>
             )}
             {browseDirs.map((dir) => (
               <li key={dir}>

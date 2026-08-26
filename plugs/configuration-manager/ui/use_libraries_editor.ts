@@ -1,5 +1,6 @@
 import { useCallback, useState } from "preact/hooks";
 import * as system from "../../../plug-api/syscalls/system.ts";
+import { t } from "../../../client/i18n.ts";
 import type {
   InstallableLibrary,
   InstalledLibrary,
@@ -82,7 +83,7 @@ export function useLibrariesEditor(
         if (!result?.ok) {
           setErrors((prev) => ({
             ...prev,
-            [section]: result?.error || "Unknown error",
+            [section]: result?.error || t("Unknown error"),
           }));
           return { ok: false, error: result?.error };
         }

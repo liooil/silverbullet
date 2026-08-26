@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import type { RuntimeAvailability } from "./runtime_availability.ts";
 import type {
   AuthenticationStatus,
@@ -65,7 +66,7 @@ export function formatApiError(e: unknown): string {
       )
       .join(", ");
   }
-  return "Request failed";
+  return t("Request failed");
 }
 
 /** Server-level facts for admin screens. See `RuntimeAvailability`. */

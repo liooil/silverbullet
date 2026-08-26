@@ -2,6 +2,7 @@ import { AuthHeader } from "./AuthHeader.tsx";
 import { SignedOut } from "./SignedOut.tsx";
 import { redirectToCentral } from "../central_redirect.ts";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { api } from "../api.ts";
 import { LoginForm } from "./LoginForm.tsx";
 
@@ -67,13 +68,13 @@ export function Login({
                 .then((result) => {
                   if (result.status === "ok") onDone(username);
                   else {
-                    setError(result.error ?? "Login failed");
+                    setError(result.error ?? t("Login failed"));
                     setBusy(false);
                   }
                 })
                 .catch(() => {
                   setError(
-                    "Could not reach the server — check your connection.",
+                    t("Could not reach the server — check your connection."),
                   );
                   setBusy(false);
                 });

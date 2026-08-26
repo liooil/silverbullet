@@ -13,6 +13,7 @@ import {
   space,
   system,
 } from "@silverbulletmd/silverbullet/syscalls";
+import { t } from "../../i18n.ts";
 import { type DiffLine, openPreview, parseDiff } from "./revision_preview.ts";
 import {
   type BuiltinView,
@@ -242,12 +243,12 @@ async function showUncommittedPreview(
     diff = parseDiff(await space.getRevisionDiff(page));
   } catch {
     // A 404 here means it matches HEAD after all (the row is a moment stale).
-    diff = parseDiff("Nothing uncommitted for this page.");
+    diff = parseDiff(t("Nothing uncommitted for this page."));
   }
   openPreview({
     path: page,
-    header: `${page} \u2014 uncommitted`,
-    message: "Not committed yet",
+    header: `${page} \u2014 ${t("uncommitted")}`,
+    message: t("Not committed yet"),
     diff,
     canRestore: false,
     focus,
@@ -269,7 +270,7 @@ async function showRevisionPreview(
     if ((e as { status?: number } | undefined)?.status === 404) {
       // A merge commit (or otherwise nothing to diff against a parent):
       // still worth the toggle, the Diff pane just has nothing to color.
-      diff = parseDiff("No diff for this commit.");
+      diff = parseDiff(t("No diff for this commit."));
     }
     // Any other failure (an older server without `format=diff` support, a
     // transport error, ...) leaves `diff` unset: the preview opens on the
@@ -340,16 +341,16 @@ export const pageHistoryView: BuiltinView<RevisionRow> = {
   row: {
     primary: (obj) =>
       obj.name === MORE
-        ? "Load more…"
+        ? t("Load more…")
         : obj.rev
           ? obj.author || obj.rev.slice(0, 8)
-          : "Uncommitted changes",
+          : t("Uncommitted changes"),
     label: (obj) =>
       obj.name === MORE
-        ? "Load more…"
+        ? t("Load more…")
         : obj.rev
           ? obj.author || obj.rev.slice(0, 8)
-          : "Uncommitted changes",
+          : t("Uncommitted changes"),
     decorations: (obj) => (obj.rev ? commitDecorations(obj) : undefined),
     icon: (obj) =>
       obj.name === MORE ? "chevron-down" : obj.rev ? "clock" : "edit-3",
@@ -533,9 +534,9 @@ async function loadMoreSpaceLog(): Promise<boolean> {
 
 function logRowLabel(obj: LogRow): string {
   if (obj.sync === "header") return obj.message ?? "";
-  if (obj.name === MORE) return "Load more…";
+  if (obj.name === MORE) return t("Load more…");
   if (obj.file) return obj.file;
-  if (obj.rev === UNCOMMITTED) return "Uncommitted changes";
+  if (obj.rev === UNCOMMITTED) return t("Uncommitted changes");
   return obj.message || obj.author || obj.rev.slice(0, 8);
 }
 

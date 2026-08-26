@@ -2,6 +2,7 @@ import { canCleanUpLogout } from "../../logout_state.ts";
 import { deleteLocalSpaceData } from "../../logout_cleanup.ts";
 import { useEffect, useState } from "preact/hooks";
 import { Alert, Button } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 
 export function SignedOut({
   onContinue,
@@ -52,9 +53,9 @@ export function SignedOut({
   if (!authorized)
     return (
       <>
-        <h1>Sign in</h1>
+        <h1>{t("Sign in")}</h1>
         <p>No logout is pending.</p>
-        <Button onClick={onContinue}>Sign in</Button>
+        <Button onClick={onContinue}>{t("Sign in")}</Button>
       </>
     );
   return (
@@ -75,7 +76,7 @@ export function SignedOut({
         disabled={cleanup !== "done"}
         onClick={onContinue}
       >
-        Sign in
+        {t("Sign in")}
       </Button>
     </>
   );

@@ -11,6 +11,7 @@ import {
   SectionNav,
 } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import {
   createToken,
   createUser,
@@ -71,14 +72,14 @@ export function UserList({
       </header>
       <SaveConfirmation scope="users" />
       {error && <Alert variant="error">{error}</Alert>}
-      {!loaded && <p>Loading…</p>}
-      {loaded && Object.keys(users).length === 0 && <p>No users yet.</p>}
+      {!loaded && <p>{t("Loading…")}</p>}
+      {loaded && Object.keys(users).length === 0 && <p>{t("No users yet.")}</p>}
       {loaded && Object.keys(users).length > 0 && (
         <table class="sb-user-table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Role</th>
+              <th>{t("Name")}</th>
+              <th>{t("Role")}</th>
               <th>Last login</th>
               {/* Actions column; the header stays empty. */}
               <th></th>
@@ -95,7 +96,7 @@ export function UserList({
                       <a class="sb-user-link" href={href}>
                         {name}
                       </a>{" "}
-                      {name === currentUsername && <Badge>you</Badge>}
+                      {name === currentUsername && <Badge>{t("you")}</Badge>}
                       {user.loginMethod === "sso" && <Badge>SSO</Badge>}
                       {user.disabled && <Badge>disabled</Badge>}
                     </td>
@@ -134,7 +135,7 @@ export function UserList({
             class="sb-button sb-button-primary"
             href={dashboardUrl("/users/new")}
           >
-            Create user
+            {t("Create user")}
           </a>
         </div>
       )}
@@ -168,7 +169,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
   const provider = authentication?.enabled ? authentication.active : null;
   const emailField = (
     <>
-      <label for="new-user-email">Email</label>
+      <label for="new-user-email">{t("Email")}</label>
       <Input
         id="new-user-email"
         type="email"
@@ -188,7 +189,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
       <p class="sb-help-text">
         {loginMethod === "sso"
           ? "The provider must return this verified email address on first sign-in."
-          : "Used to attribute changes in revision history."}
+          : t("Used to attribute changes in revision history.")}
       </p>
     </>
   );
@@ -218,7 +219,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
           });
       }}
     >
-      <h1>Create user</h1>
+      <h1>{t("Create user")}</h1>
       <SaveConfirmation scope="users" />
       {error && <Alert variant="error">{error}</Alert>}
       <label for="new-user-login-method">Login method</label>
@@ -242,7 +243,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
         <p class="sb-help-text">Enable an SSO provider to add SSO users.</p>
       )}
       {loginMethod === "sso" && emailField}
-      <label for="new-user-username">Username</label>
+      <label for="new-user-username">{t("Username")}</label>
       <Input
         id="new-user-username"
         autocapitalize="off"
@@ -257,7 +258,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
       />
       {loginMethod === "local" && (
         <>
-          <label for="new-user-password">Password</label>
+          <label for="new-user-password">{t("Password")}</label>
           <Input
             id="new-user-password"
             type="password"
@@ -272,9 +273,9 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
           checked={admin}
           onChange={(event) => setAdmin(event.currentTarget.checked)}
         />{" "}
-        Admin
+        {t("Admin")}
       </label>
-      <label for="new-user-full-name">Full name</label>
+      <label for="new-user-full-name">{t("Full name")}</label>
       <Input
         id="new-user-full-name"
         autocomplete="name"
@@ -284,10 +285,10 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
       {loginMethod === "local" && emailField}
       <div class="row">
         <Button type="submit" variant="primary">
-          Create user
+          {t("Create user")}
         </Button>
         <a class="sb-button" href={dashboardUrl("/users")}>
-          Cancel
+          {t("Cancel")}
         </a>
       </div>
     </form>
@@ -316,10 +317,10 @@ export function UserDetail({
   const notify = useNotification("users");
   const [busy, setBusy] = useState(false);
   const sections = {
-    profile: "Profile",
+    profile: t("Profile"),
     account: "Account & access",
     security: "Security",
-    tokens: "API tokens",
+    tokens: t("API tokens"),
   };
   const requestedSection = new URLSearchParams(location.search).get("section");
   const section =
@@ -366,18 +367,19 @@ export function UserDetail({
     }
   }
 
-  if (!loaded) return <p>Loading…</p>;
+  if (!loaded) return <p>{t("Loading…")}</p>;
   if (notFound) {
     return (
       <div>
-        <h1>User not found</h1>
+        <h1>{t("User not found")}</h1>
         <p>
-          <a href={dashboardUrl("/users")}>Return to users</a>
+          <a href={dashboardUrl("/users")}>{t("Return to users")}</a>
         </p>
       </div>
     );
   }
-  if (!user) return <Alert variant="error">{error || "User not found"}</Alert>;
+  if (!user)
+    return <Alert variant="error">{error || t("User not found")}</Alert>;
   const tokenNames = Object.keys(user.tokens);
   return (
     <main class="sb-space-settings">
@@ -386,7 +388,7 @@ export function UserDetail({
           <h1>
             {username}{" "}
             <span class="sb-badge-group">
-              {isSelf && <Badge>you</Badge>}
+              {isSelf && <Badge>{t("you")}</Badge>}
               {user.loginMethod === "sso" && <Badge>SSO</Badge>}
               {user.disabled && <Badge>disabled</Badge>}
             </span>
@@ -456,7 +458,7 @@ export function UserDetail({
               </label>
             </section>
             <section hidden={section !== "account"}>
-              <h2>Role</h2>
+              <h2>{t("Role")}</h2>
               <label>
                 <Checkbox
                   checked={user.admin}
@@ -479,7 +481,7 @@ export function UserDetail({
                     }, "Account role updated.");
                   }}
                 />{" "}
-                Administrator
+                {t("Administrator")}
               </label>
             </section>
             <section hidden={section !== "profile"}>
@@ -492,7 +494,7 @@ export function UserDetail({
                   }, "Profile saved.");
                 }}
               >
-                <label for="user-detail-full-name">Full name</label>
+                <label for="user-detail-full-name">{t("Full name")}</label>
                 <Input
                   id="user-detail-full-name"
                   autocomplete="name"
@@ -501,7 +503,7 @@ export function UserDetail({
                     setFullName(event.currentTarget.value);
                   }}
                 />
-                <label for="user-detail-email">Email</label>
+                <label for="user-detail-email">{t("Email")}</label>
                 <Input
                   id="user-detail-email"
                   type="email"
@@ -516,19 +518,19 @@ export function UserDetail({
                 />
                 <div class="row">
                   <Button type="submit" variant="primary">
-                    Save
+                    {t("Save")}
                   </Button>
                 </div>
               </form>
             </section>
             {user.loginMethod === "local" && (
               <section hidden={section !== "security"}>
-                <h2>Password</h2>
+                <h2>{t("Password")}</h2>
                 <div class="row">
                   <Input
                     type="password"
-                    aria-label="New password"
-                    placeholder="New password"
+                    aria-label={t("New password")}
+                    placeholder={t("New password")}
                     value={password}
                     onInput={(event) => setPassword(event.currentTarget.value)}
                   />
@@ -542,20 +544,20 @@ export function UserDetail({
                       }, "Password updated.")
                     }
                   >
-                    Set password
+                    {t("Set password")}
                   </Button>
                 </div>
               </section>
             )}
             <section hidden={section !== "tokens"}>
-              {tokenNames.length === 0 && <p>No tokens.</p>}
+              {tokenNames.length === 0 && <p>{t("No tokens.")}</p>}
               {tokenNames.length > 0 && (
                 <ul class="sb-token-list">
                   {tokenNames.map((name) => (
                     <li key={name}>
                       <strong>{name}</strong>
                       <span>
-                        created{" "}
+                        {t("created")}{" "}
                         {localDateString(new Date(user.tokens[name].createdAt))
                           .slice(0, 19)
                           .replace("T", " ")}
@@ -575,7 +577,7 @@ export function UserDetail({
                           }, "API token revoked.");
                         }}
                       >
-                        Revoke
+                        {t("Revoke")}
                       </Button>
                     </li>
                   ))}
@@ -583,8 +585,8 @@ export function UserDetail({
               )}
               <div class="row">
                 <Input
-                  aria-label="Token name"
-                  placeholder="Token name"
+                  aria-label={t("Token name")}
+                  placeholder={t("Token name")}
                   value={tokenName}
                   onInput={(event) => setTokenName(event.currentTarget.value)}
                 />
@@ -600,13 +602,13 @@ export function UserDetail({
                     }, "API token created.");
                   }}
                 >
-                  Create token
+                  {t("Create token")}
                 </Button>
               </div>
               {shownToken && (
                 <div class="sb-token-reveal">
                   <Alert variant="warning">
-                    This token is shown only once — copy it now.
+                    {t("This token is shown only once — copy it now.")}
                   </Alert>
                   <Input
                     readOnly
@@ -614,7 +616,7 @@ export function UserDetail({
                     onClick={(event) => event.currentTarget.select()}
                   />
                   <Button onClick={() => setShownToken(undefined)}>
-                    Dismiss
+                    {t("Dismiss")}
                   </Button>
                 </div>
               )}
@@ -655,7 +657,7 @@ export function UserDetail({
                   });
                 }}
               >
-                Delete user
+                {t("Delete user")}
               </Button>
             </div>
           </fieldset>

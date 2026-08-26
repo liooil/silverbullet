@@ -1,5 +1,6 @@
 import { Input, Select, UrlPrefixInput } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import {
   bindingFromAddress,
   bindingHostOptions,
@@ -98,7 +99,7 @@ export function BindingFields({
 
   return (
     <>
-      <label for="space-hostname">Hostname</label>
+      <label for="space-hostname">{t("Hostname")}</label>
       <Select
         id="space-hostname"
         value={choice}
@@ -183,9 +184,9 @@ export function BindingFields({
           {hostStatus === "checking"
             ? "Checking hostname…"
             : hostStatus === "verified"
-              ? "✓ hostname reaches this server"
+              ? t("✓ hostname reaches this server")
               : hostStatus === "mismatch"
-                ? "hostname reaches a different server"
+                ? t("hostname reaches a different server")
                 : "could not verify: hostname does not reach this server from your browser (DNS or proxy not set up yet?)"}
         </span>
       )}

@@ -13,6 +13,7 @@ import { ShortcutsTab } from "./shortcuts_tab.tsx";
 import { LibrariesTab } from "./libraries_tab.tsx";
 import { Alert, Button, Tabs } from "@silverbulletmd/silverbullet/ui";
 import type { TabId } from "../types.ts";
+import { t } from "../../../../client/i18n.ts";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "configuration", label: "Configuration" },
@@ -34,15 +35,15 @@ async function openConfigPage() {
 function Header({ tab, setTab }: { tab: TabId; setTab: (t: TabId) => void }) {
   return (
     <div id="cfg-header">
-      <h1>Configuration</h1>
-      <button id="cfg-close" title="Close" onClick={close}>
+      <h1>{t("Configuration")}</h1>
+      <button id="cfg-close" title={t("Close")} onClick={close}>
         <X size={18} />
       </button>
       <Tabs
-        items={TABS.map((t) => ({
-          label: t.label,
-          active: tab === t.id,
-          onSelect: () => setTab(t.id),
+        items={TABS.map((tabSpec) => ({
+          label: t(tabSpec.label),
+          active: tab === tabSpec.id,
+          onSelect: () => setTab(tabSpec.id),
         }))}
       />
     </div>
@@ -65,7 +66,7 @@ function SaveFooter({
       {error && (
         <Alert variant="error" class="cfg-banner">
           <span>{error}</span>
-          <Button variant="icon" title="Dismiss" onClick={dismissError}>
+          <Button variant="icon" title={t("Dismiss")} onClick={dismissError}>
             <X size={14} />
           </Button>
         </Alert>
@@ -79,7 +80,7 @@ function SaveFooter({
             void openConfigPage();
           }}
         >
-          Changes will be reflected in CONFIG.md
+          {t("Changes will be reflected in CONFIG.md")}
         </a>
         <Button
           id="cfg-cancel"
@@ -87,7 +88,7 @@ function SaveFooter({
           onClick={close}
           shortcut="esc"
         >
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button
           variant="primary"
@@ -97,10 +98,11 @@ function SaveFooter({
         >
           {saving ? (
             <>
-              <span class="cfg-spinner"></span>Saving…
+              <span class="cfg-spinner"></span>
+              {t("Saving…")}
             </>
           ) : (
-            <>Save &amp; Apply</>
+            t("Save & Apply")
           )}
         </Button>
       </div>
@@ -112,10 +114,10 @@ function LibrariesFooter() {
   return (
     <div id="cfg-footer">
       <span id="cfg-edit-config" class="lib-footer-note">
-        Library changes are applied immediately.
+        {t("Library changes are applied immediately.")}
       </span>
       <Button onClick={close} shortcut="esc">
-        Close
+        {t("Close")}
       </Button>
     </div>
   );

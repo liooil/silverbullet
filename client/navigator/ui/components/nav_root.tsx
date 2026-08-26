@@ -13,6 +13,7 @@ import { SegmentedControl } from "../../../../plug-api/ui/segmented_control.tsx"
 import { nodeObject } from "../../../../plug-api/ui/tree_model.ts";
 import { TreeView } from "../../../../plug-api/ui/tree_view.tsx";
 import type { Client } from "../../../client.ts";
+import { t } from "../../../i18n.ts";
 import { resize } from "../../navigator.ts";
 import { createCommands } from "../commands.ts";
 import { engineFor } from "../engine.ts";
@@ -224,9 +225,21 @@ export function NavRoot({
   } = derived;
 
   const isDock = slot !== "modal";
-  const placeholder =
-    segments?.[segmentIndex]?.placeholder ?? view?.meta.placeholder ?? "Filter";
+  const viewText = (text: string) =>
+    view?.meta.builtin === true ? t(text) : text;
+  // A verb where the title goes, and a placeholder naming what is being
+  // picked -- which follows the segment, so the same view reads as "Page",
+  // "Meta page" or "Document" depending on which subset is active.
+  const placeholder = viewText(
+    segments?.[segmentIndex]?.placeholder ?? view?.meta.placeholder ?? "Filter",
+  );
   const noFilter = !!view?.meta.noFilter;
+  const actions = view?.meta.builtin
+    ? view.meta.actions?.map((action) => ({
+        ...action,
+        label: t(action.label),
+      }))
+    : view?.meta.actions;
 
   // A drawer has no draggable edge, so it needs no room reserved beside its
   // scrollbar either -- the class that reserves it goes with the handle.
@@ -258,7 +271,7 @@ export function NavRoot({
         <div className="sb-nav-header-row">
           {view && (
             <label className="sb-nav-title">
-              {view.meta.label ?? view.meta.title}
+              {viewText(view.meta.label ?? view.meta.title)}
             </label>
           )}
           <input
@@ -270,7 +283,9 @@ export function NavRoot({
             spellcheck={false}
             placeholder={noFilter ? undefined : placeholder}
             aria-label={
-              noFilter ? (view?.meta.label ?? view?.meta.title) : undefined
+              noFilter && view
+                ? viewText(view.meta.label ?? view.meta.title)
+                : undefined
             }
             value={phrase}
             onInput={(e) => {
@@ -328,8 +343,8 @@ export function NavRoot({
           <button
             type="button"
             className="sb-nav-close"
-            title="Close"
-            aria-label="Close"
+            title={t("Close")}
+            aria-label={t("Close")}
             onClick={() => void cmd.close()}
           >
             <CloseIcon />
@@ -338,20 +353,22 @@ export function NavRoot({
         {segments && (
           <SegmentedControl
             items={segments.map((s, i) => ({
-              label: s.label,
+              label: viewText(s.label),
               icon: view?.segmentIcons?.[i],
               // Say the prefix explicitly because it is not otherwise displayed.
-              tooltip: s.prefix ? `${s.label} (${s.prefix})` : undefined,
+              tooltip: s.prefix
+                ? `${viewText(s.label)} (${s.prefix})`
+                : undefined,
             }))}
             activeIndex={segmentIndex}
             onPick={cmd.pickSegment}
-            ariaLabel="Segments"
+            ariaLabel={t("Segments")}
           />
         )}
         {view?.meta.dropdown && (
           <select
             className="sb-select sb-nav-dropdown"
-            aria-label={view.meta.dropdown.placeholder ?? "Filter"}
+            aria-label={viewText(view.meta.dropdown.placeholder ?? "Filter")}
             // Options are addressed by index: an option's value need not be a
             // string, and the DOM attribute would flatten it into one.
             value={dropdownIndex >= 0 ? String(dropdownIndex) : ""}
@@ -367,7 +384,9 @@ export function NavRoot({
           >
             {/* The built-in "All": no filtering. allLabel names it explicitly;
                 absent that, it's always "All". */}
-            <option value="">{view.meta.dropdown.allLabel ?? "All"}</option>
+            <option value="">
+              {viewText(view.meta.dropdown.allLabel ?? "All")}
+            </option>
             {(view.dropdownOptions ?? []).map((o, i) => (
               <option key={i} value={String(i)}>
                 {o.label}
@@ -382,12 +401,12 @@ export function NavRoot({
         )}
         {segmentUnavailable && (
           <div className="sb-nav-notice">
-            This segment is unavailable right now
+            {t("This segment is unavailable right now")}
           </div>
         )}
         {dropdownUnavailable && (
           <div className="sb-nav-notice">
-            This selection is unavailable right now
+            {t("This selection is unavailable right now")}
           </div>
         )}
         {fatalError ? (
@@ -412,11 +431,12 @@ export function NavRoot({
             showEmpty={!canCreate}
             separator={view.meta.hierarchy.separator}
             canDrag={canDrag}
-            actions={view.meta.actions}
+            actions={actions}
             actionIcons={view.actionIcons}
             rowState={view.rowState}
             hasIcon={!!view.meta.hasRowIcon}
             readOnly={readOnly}
+            emptyLabel={t("No results")}
             scrollContainerSelector=".sb-nav-body"
             onToggle={cmd.toggleExpanded}
             onSelect={
@@ -433,7 +453,7 @@ export function NavRoot({
             selectedIndex={activeIndex}
             showEmpty={!canCreate}
             emptyText={view.meta.emptyText}
-            actions={view.meta.actions}
+            actions={actions}
             actionIcons={view.actionIcons}
             rowState={view.rowState}
             hasIcon={!!view.meta.hasRowIcon}
@@ -466,8 +486,9 @@ export function NavRoot({
         ) : null}
         {truncated > 0 && !fatalError && (
           <div className="sb-nav-row sb-nav-more">
-            {truncated} more {truncated === 1 ? "match" : "matches"} — keep
-            typing
+            {t("{count} more {matches} — keep typing")
+              .replace("{count}", String(truncated))
+              .replace("{matches}", truncated === 1 ? "match" : "matches")}
           </div>
         )}
         {/* A tree pins its create row below the whole tree: there is no

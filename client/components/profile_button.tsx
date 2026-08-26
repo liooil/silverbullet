@@ -2,6 +2,7 @@ import {
   dashboardUrl,
   dashboardSessionRoutes,
 } from "../dashboard_navigation.ts";
+import { t } from "../i18n.ts";
 import type { FunctionalComponent } from "preact";
 import * as featherIcons from "preact-feather";
 import type { Client } from "../client.ts";
@@ -83,12 +84,12 @@ export function profileMenuItems(
   actions: ProfileMenuActions,
 ): MenuItem[] {
   if (profile.status !== "signed-in") {
-    return [{ name: "Log in", run: actions.logIn }];
+    return [{ name: t("Log in"), run: actions.logIn }];
   }
   return [
-    { name: "Edit profile", run: actions.editProfile },
-    { name: "Dashboard", run: actions.dashboard },
-    { name: "Log out", run: actions.logOut },
+    { name: t("Edit profile"), run: actions.editProfile },
+    { name: t("Dashboard"), run: actions.dashboard },
+    { name: t("Log out"), run: actions.logOut },
   ];
 }
 

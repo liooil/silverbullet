@@ -4,6 +4,7 @@ import {
   prefixFromName,
   slugify,
 } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../i18n.ts";
 import type { FieldError } from "./types.ts";
 
 /**
@@ -45,7 +46,7 @@ export function FieldErrors({ errors }: { errors: FieldError[] }) {
     <>
       {errors.map((e, i) => (
         <Alert variant="error" key={`${e.field}-${i}`}>
-          {e.field ? `${e.field}: ${e.message}` : e.message}
+          {e.field ? `${t(e.field)}: ${t(e.message)}` : t(e.message)}
         </Alert>
       ))}
     </>

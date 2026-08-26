@@ -7,6 +7,7 @@ import {
   PasswordInput,
   Input,
 } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 
 export type LoginValues = {
   username: string;
@@ -63,8 +64,8 @@ export function LoginForm({
         });
       }}
     >
-      <h1>Log in</h1>
-      <p class="sb-auth-description">Continue to {title}.</p>
+      <h1>{t("Log in")}</h1>
+      <p class="sb-auth-description">{t("Continue to")} {title}.</p>
       {error && <Alert variant="error">{error}</Alert>}
       {providerLabel && onProvider && (
         <>
@@ -81,10 +82,10 @@ export function LoginForm({
           >
             {providerLabel}
           </Button>
-          <div role="separator">or use a local account</div>
+          <div role="separator">{t("or use a local account")}</div>
         </>
       )}
-      <Field label="Username">
+      <Field label={t("Username")}>
         <Input
           id="username"
           name="username"
@@ -96,7 +97,7 @@ export function LoginForm({
           onInput={(event) => setUsername(event.currentTarget.value)}
         />
       </Field>
-      <Field label="Password">
+      <Field label={t("Password")}>
         <PasswordInput
           id="password"
           toggleId="togglePassword"
@@ -109,7 +110,7 @@ export function LoginForm({
       {rememberMeDays !== undefined && (
         <CheckboxField
           id="rememberMe"
-          label={`Remember me (${rememberMeDays} days)`}
+          label={`${t("Remember me")} (${rememberMeDays} ${t("days")})`}
           checked={rememberMe}
           onChange={(event) => setRememberMe(event.currentTarget.checked)}
         />
@@ -117,7 +118,7 @@ export function LoginForm({
       {clientEncryption && (
         <CheckboxField
           id="clientEncryption"
-          label="Encrypt local data on this device"
+          label={t("Encrypt local data on this device")}
           checked={encrypt}
           onChange={(event) => setEncrypt(event.currentTarget.checked)}
           hint={encrypt ? clientEncryptionHint : undefined}
@@ -125,7 +126,7 @@ export function LoginForm({
       )}
       <div style="--space: 1.8rem">
         <Button type="submit" variant="primary" disabled={busy}>
-          Log in
+          {t("Log in")}
         </Button>
       </div>
       {children}

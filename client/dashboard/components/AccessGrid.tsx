@@ -1,4 +1,5 @@
 import { Badge, Checkbox } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import type {
   MemberEntry,
   MemberRole,
@@ -38,7 +39,7 @@ export function AccessGrid({
             <th scope="col">User</th>
             {PERMISSIONS.map(({ role, label }) => (
               <th scope="col" key={role}>
-                {label}
+                {t(label)}
               </th>
             ))}
             <th scope="col">Runtime API</th>
@@ -56,12 +57,12 @@ export function AccessGrid({
               return (
                 <tr key={username}>
                   <th scope="row">
-                    {username} {user.admin && <Badge>Admin</Badge>}
+                    {username} {user.admin && <Badge>{t("Admin")}</Badge>}
                   </th>
                   {PERMISSIONS.map(({ role, label, requiresWrite }, index) => (
                     <td key={role}>
                       <Checkbox
-                        aria-label={`${username}: ${label}`}
+                        aria-label={`${username}: ${t(label)}`}
                         checked={level >= index}
                         disabled={user.admin || (frozen && requiresWrite)}
                         onChange={(event) =>

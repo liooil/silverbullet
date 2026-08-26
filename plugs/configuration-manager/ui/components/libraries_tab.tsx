@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ExternalLink, RefreshCw, Trash2, X } from "preact-feather";
 import * as editor from "../../../../plug-api/syscalls/editor.ts";
 import * as markdown from "../../../../plug-api/syscalls/markdown.ts";
+import { t } from "../../../../client/i18n.ts";
 import {
   type InstallableLibrary,
   type InstalledLibrary,
@@ -41,14 +42,14 @@ const REPO_ADD_KEY = "repo:add";
 // `librariesFocus` dispatch in LibrariesTab can invoke the exact same flow.
 async function promptInstall(libs: LibrariesEditor) {
   const uri = (
-    await editor.prompt("Library or plug URI (https://… or github:…):")
+    await editor.prompt(t("Library or plug URI (https://… or github:…):"))
   )?.trim();
   if (!uri) return;
   if (uri.endsWith(".plug.js")) {
     const segs = uri.split("/");
     const suggested = segs[segs.length - 1] || "";
     const path = (
-      await editor.prompt("Save plug as (path):", suggested)
+      await editor.prompt(t("Save plug as (path):"), suggested)
     )?.trim();
     if (!path) return;
     await libs.run(INSTALL_KEY, "available", "installPlug", { uri, path });
@@ -59,11 +60,11 @@ async function promptInstall(libs: LibrariesEditor) {
 
 // Prompt for a repository URI and target page, then add it.
 async function promptAddRepository(libs: LibrariesEditor) {
-  const uri = (await editor.prompt("Repository URI:"))?.trim();
+  const uri = (await editor.prompt(t("Repository URI:")))?.trim();
   if (!uri) return;
   const page = (
     await editor.prompt(
-      "Install into (page path):",
+      t("Install into (page path):"),
       `${REPO_PREFIX}${suggestRepoNameFromUri(uri)}`,
     )
   )?.trim();
@@ -88,7 +89,7 @@ function InlineBanner({
   return (
     <Alert variant={kind} class="cfg-banner">
       <span>{message}</span>
-      <Button variant="icon" title="Dismiss" onClick={onDismiss}>
+      <Button variant="icon" title={t("Dismiss")} onClick={onDismiss}>
         <X size={14} />
       </Button>
     </Alert>
@@ -141,7 +142,7 @@ function ConfirmIconButton({
     <Button
       variant="icon"
       class="lib-icon-danger"
-      title={title}
+      title={t(title)}
       onClick={async () => {
         if (await editor.confirm(confirmMessage, { destructive: true })) {
           onConfirm();
@@ -175,9 +176,9 @@ function InstalledRow({
         <a class="lib-link" onClick={() => openPage(lib.name)}>
           {lib.name}
         </a>
-        {isBuiltin && <Badge class="lib-badge-builtin">built-in</Badge>}
-        {isPush && <Badge class="lib-badge-push">dev mode</Badge>}
-        {isPull && <Badge class="lib-badge-pull">installed</Badge>}
+        {isBuiltin && <Badge class="lib-badge-builtin">{t("built-in")}</Badge>}
+        {isPush && <Badge class="lib-badge-push">{t("dev mode")}</Badge>}
+        {isPull && <Badge class="lib-badge-pull">{t("installed")}</Badge>}
       </div>
       <div class="lib-row-actions">
         {lib.uri && /^https?:\/\//.test(lib.uri) && (
@@ -186,7 +187,7 @@ function InstalledRow({
             href={lib.uri}
             target="_blank"
             rel="noopener noreferrer"
-            title={`Open source: ${lib.uri}`}
+            title={`${t("Open source:")} ${lib.uri}`}
           >
             <ExternalLink size={16} />
           </a>
@@ -194,7 +195,7 @@ function InstalledRow({
         {isPull && (
           <Button
             variant="icon"
-            title="Update"
+            title={t("Update")}
             disabled={updateBusy || removeBusy}
             onClick={async () => {
               const r = await libs.run(updateKey, "installed", "update", {
@@ -204,8 +205,11 @@ function InstalledRow({
                 libs.setSectionInfo(
                   "installed",
                   r.data?.changed
-                    ? `Updated ${lib.name}`
-                    : `${lib.name} is already up to date`,
+                    ? t("Updated {name}").replace("{name}", lib.name)
+                    : t("{name} is already up to date").replace(
+                        "{name}",
+                        lib.name,
+                      ),
                 );
               }
             }}
@@ -217,7 +221,10 @@ function InstalledRow({
           <ConfirmIconButton
             icon={<Trash2 size={16} />}
             title="Remove library"
-            confirmMessage={`Remove library "${lib.name}"?`}
+            confirmMessage={t('Remove library "{name}"?').replace(
+              "{name}",
+              lib.name,
+            )}
             busy={removeBusy}
             onConfirm={() =>
               libs.run(removeKey, "installed", "remove", { name: lib.name })
@@ -238,13 +245,16 @@ function RoguePlugRow({ plug, query }: { plug: RoguePlug; query: string }) {
     <div class="lib-row">
       <div class="lib-row-main">
         <span>{plug.path}</span>
-        <Badge class="lib-badge-push">Plug</Badge>
+        <Badge class="lib-badge-push">{t("Plug")}</Badge>
       </div>
       <div class="lib-row-actions">
         <ConfirmIconButton
           icon={<Trash2 size={16} />}
           title="Remove plug"
-          confirmMessage={`Remove plug "${plug.path}"?`}
+          confirmMessage={t('Remove plug "{path}"?').replace(
+            "{path}",
+            plug.path,
+          )}
           busy={busy}
           onConfirm={() =>
             libs.run(key, "installed", "removePlug", { path: plug.path })
@@ -270,13 +280,13 @@ function InstalledSection({ query }: { query: string }) {
   return (
     <div class="lib-section">
       <div class="lib-section-header">
-        <h2>Installed</h2>
+        <h2>{t("Installed")}</h2>
         {hasPull && <UpdateAllButton />}
       </div>
       <SectionBanners section="installed" />
       {empty && (
         <div class="lib-empty">
-          No libraries installed yet — install one from Available below.
+          {t("No libraries installed yet — install one from Available below.")}
         </div>
       )}
       {visibleLibs.map((lib) => (
@@ -299,7 +309,7 @@ function UpdateAllButton() {
       (l) => l.mode === "pull" && l.uri,
     );
     if (targets.length === 0) {
-      libs.setSectionInfo("installed", "Nothing to update");
+      libs.setSectionInfo("installed", t("Nothing to update"));
       return;
     }
     libs.setSectionError("installed", undefined);
@@ -341,10 +351,14 @@ function UpdateAllButton() {
     libs.setSectionInfo(
       "installed",
       updated.length === 0
-        ? "All libraries already up to date"
-        : `Updated ${updated.length} librar${
-            updated.length === 1 ? "y" : "ies"
-          }: ${updated.join(", ")}`,
+        ? t("All libraries already up to date")
+        : t(
+            updated.length === 1
+              ? "Updated {count} library: {names}"
+              : "Updated {count} libraries: {names}",
+          )
+            .replace("{count}", String(updated.length))
+            .replace("{names}", updated.join(", ")),
     );
   }
 
@@ -354,10 +368,12 @@ function UpdateAllButton() {
         {busy ? (
           <>
             <Spinner />
-            Updating {progress.done}/{progress.total}…
+            {t("Updating {done}/{total}…")
+              .replace("{done}", String(progress.done))
+              .replace("{total}", String(progress.total))}
           </>
         ) : (
-          "Update all"
+          t("Update all")
         )}
       </Button>
       {busy && (
@@ -427,10 +443,10 @@ function AvailableCard({ lib }: { lib: InstallableLibrary }) {
           {busy ? (
             <>
               <Spinner />
-              Installing…
+              {t("Installing…")}
             </>
           ) : (
-            "Install"
+            t("Install")
           )}
         </Button>
       </div>
@@ -471,22 +487,24 @@ function AvailableSection({ query }: { query: string }) {
   return (
     <div class="lib-section">
       <div class="lib-section-header">
-        <h2>Available</h2>
+        <h2>{t("Available")}</h2>
         <Button disabled={installBusy} onClick={() => void promptInstall(libs)}>
           {installBusy ? (
             <>
               <Spinner />
-              Installing…
+              {t("Installing…")}
             </>
           ) : (
-            "Install from URI…"
+            t("Install from URI…")
           )}
         </Button>
       </div>
       <SectionBanners section="available" />
       {grouped.length === 0 && (
         <div class="lib-empty">
-          No libraries available. Add a repository below to discover more.
+          {t(
+            "No libraries available. Add a repository below to discover more.",
+          )}
         </div>
       )}
       {grouped.map(([repo, list]) => (
@@ -514,7 +532,9 @@ function RepoGroup({
     <div class={cls({ "lib-group": true, "lib-group-recommended": isStd })}>
       <div class="lib-group-head" onClick={() => setOpen((v) => !v)}>
         <span class="lib-group-caret">{open ? "▾" : "▸"}</span>
-        <span class="lib-group-label">{label}</span>
+        <span class="lib-group-label">
+          {isStd || repo === "(unknown)" ? t(label) : label}
+        </span>
         <span class="lib-group-count">({list.length})</span>
       </div>
       {open && (
@@ -544,7 +564,9 @@ function RepoRow({ repo }: { repo: RepositoryInfo }) {
             {repo.uri}
           </span>
         )}
-        {!actionable && <Badge class="lib-badge-builtin">built-in</Badge>}
+        {!actionable && (
+          <Badge class="lib-badge-builtin">{t("built-in")}</Badge>
+        )}
       </div>
       <div class="lib-row-actions">
         {repo.uri && /^https?:\/\//.test(repo.uri) && (
@@ -553,7 +575,7 @@ function RepoRow({ repo }: { repo: RepositoryInfo }) {
             href={repo.uri}
             target="_blank"
             rel="noopener noreferrer"
-            title={`Open source: ${repo.uri}`}
+            title={`${t("Open source:")} ${repo.uri}`}
           >
             <ExternalLink size={16} />
           </a>
@@ -562,7 +584,7 @@ function RepoRow({ repo }: { repo: RepositoryInfo }) {
           <>
             <Button
               variant="icon"
-              title="Update"
+              title={t("Update")}
               disabled={busy}
               onClick={async () => {
                 const r = await libs.run(
@@ -575,8 +597,11 @@ function RepoRow({ repo }: { repo: RepositoryInfo }) {
                   libs.setSectionInfo(
                     "repositories",
                     r.data?.changed
-                      ? `Updated ${repo.name}`
-                      : `${repo.name} is already up to date`,
+                      ? t("Updated {name}").replace("{name}", repo.name)
+                      : t("{name} is already up to date").replace(
+                          "{name}",
+                          repo.name,
+                        ),
                   );
                 }
               }}
@@ -586,7 +611,10 @@ function RepoRow({ repo }: { repo: RepositoryInfo }) {
             <ConfirmIconButton
               icon={<Trash2 size={16} />}
               title="Remove repository"
-              confirmMessage={`Remove repository "${repo.name}"?`}
+              confirmMessage={t('Remove repository "{name}"?').replace(
+                "{name}",
+                repo.name,
+              )}
               busy={busy}
               onConfirm={() =>
                 libs.run(key, "repositories", "removeRepository", {
@@ -610,10 +638,10 @@ function RepoAddButton() {
       {busy ? (
         <>
           <Spinner />
-          Adding…
+          {t("Adding…")}
         </>
       ) : (
-        "Add repository…"
+        t("Add repository…")
       )}
     </Button>
   );
@@ -633,10 +661,14 @@ function RepoUpdateAllButton() {
           libs.setSectionInfo(
             "repositories",
             updated.length === 0
-              ? "All repositories already up to date"
-              : `Updated ${updated.length} repositor${
-                  updated.length === 1 ? "y" : "ies"
-                }: ${updated.join(", ")}`,
+              ? t("All repositories already up to date")
+              : t(
+                  updated.length === 1
+                    ? "Updated {count} repository: {names}"
+                    : "Updated {count} repositories: {names}",
+                )
+                  .replace("{count}", String(updated.length))
+                  .replace("{names}", updated.join(", ")),
           );
         }
       }}
@@ -644,10 +676,10 @@ function RepoUpdateAllButton() {
       {busy ? (
         <>
           <Spinner />
-          Updating…
+          {t("Updating…")}
         </>
       ) : (
-        "Update all"
+        t("Update all")
       )}
     </Button>
   );
@@ -658,7 +690,7 @@ function RepositoriesSection() {
   return (
     <div class="lib-section">
       <div class="lib-section-header">
-        <h2>Repositories</h2>
+        <h2>{t("Repositories")}</h2>
         <div class="lib-section-actions">
           <RepoAddButton />
           <RepoUpdateAllButton />
@@ -666,7 +698,7 @@ function RepositoriesSection() {
       </div>
       <SectionBanners section="repositories" />
       {libs.data.repositories.length === 0 && (
-        <div class="lib-empty">No repositories yet.</div>
+        <div class="lib-empty">{t("No repositories yet.")}</div>
       )}
       {libs.data.repositories.map((r) => (
         <RepoRow key={r.name} repo={r} />
@@ -712,7 +744,7 @@ export function LibrariesTab() {
       <Input
         class="cfg-search"
         type="text"
-        placeholder="Filter libraries…"
+        placeholder={t("Filter libraries…")}
         value={search}
         onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
       />

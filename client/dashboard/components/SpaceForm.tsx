@@ -8,6 +8,7 @@ import {
 } from "@silverbulletmd/silverbullet/ui";
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import {
   adminApi,
   getServerInfo,
@@ -246,12 +247,12 @@ export function SpaceForm({
         }
       }}
     >
-      {!id && <h1>Create space</h1>}
+      {!id && <h1>{t("Create space")}</h1>}
       <SaveConfirmation scope="space" />
       {(!id || errorSection === section) && <FieldErrors errors={errors} />}
       <fieldset class="sb-settings-fields" disabled={saveState === "saving"}>
         <div hidden={!visible("general")}>
-          <label for="space-name">Name</label>
+          <label for="space-name">{t("Name")}</label>
           <Input
             id="space-name"
             value={name}
@@ -278,7 +279,7 @@ export function SpaceForm({
           {initial?.bindingWarning && (
             <Alert variant="warning">{initial.bindingWarning}</Alert>
           )}
-          <label for="space-folder">Folder</label>
+          <label for="space-folder">{t("Folder")}</label>
           <FolderPicker
             id="space-folder"
             value={folder}
@@ -286,7 +287,7 @@ export function SpaceForm({
             apiBase="api/admin"
             browseStart={folderTouched ? undefined : "spaces"}
           />
-          <label for="space-index-page">Index page</label>
+          <label for="space-index-page">{t("Index page")}</label>
           <Input
             id="space-index-page"
             value={indexPage}
@@ -295,13 +296,13 @@ export function SpaceForm({
         </div>
         <div hidden={!visible("access")}>
           <fieldset class="sb-access-table">
-            <legend>Who has access</legend>
+            <legend>{t("Who has access")}</legend>
             <p class="sb-help-text">
               Note: write members can also author scripts (Space Lua, install
               libraries and plugs) that run for anyone who opens this space.
             </p>
             <div class="sb-access-row sb-access-public">
-              <span class="sb-access-who">Public (not signed in)</span>
+              <span class="sb-access-who">{t("Public (not signed in)")}</span>
               <Select
                 value={access}
                 onChange={(e) =>
@@ -329,7 +330,7 @@ export function SpaceForm({
             )}
             {usersError && (
               <Alert variant="error">
-                Could not load users:{" "}
+                {t("Could not load users:")}{" "}
                 <a
                   href="#"
                   onClick={(e) => {
@@ -337,12 +338,12 @@ export function SpaceForm({
                     loadUsers();
                   }}
                 >
-                  retry
+                  {t("retry")}
                 </a>
               </Alert>
             )}
             {!usersError && Object.keys(users).length === 0 && (
-              <p>No other users yet — create some in the Users tab.</p>
+              <p>{t("No other users yet — create some in the Users tab.")}</p>
             )}
             <AccessGrid
               users={users}
@@ -380,14 +381,14 @@ export function SpaceForm({
               checked={readOnly}
               onChange={(e) => setReadOnly(e.currentTarget.checked)}
             />{" "}
-            Freeze this space
+            {t("Freeze this space")}
             <span class="sb-help-text">
               Nobody can write, including admins.
             </span>
           </label>
         </div>
         <div hidden={!visible("revisions")}>
-          <label for="space-revisions">Mode</label>
+          <label for="space-revisions">{t("Mode")}</label>
           <Select
             id="space-revisions"
             disabled={connectionDraft}
@@ -400,13 +401,13 @@ export function SpaceForm({
             }
           >
             <option value="disabled">
-              Disabled: revision support switched off
+              {t("Disabled: revision support switched off")}
             </option>
             <option value="managed">
-              Managed: SilverBullet periodically commits automatically
+              {t("Managed: SilverBullet periodically commits automatically")}
             </option>
             <option value="unmanaged">
-              Unmanaged: show revisions only, no auto commit
+              {t("Unmanaged: show revisions only, no auto commit")}
             </option>
           </Select>
           {connectionDraft && (
@@ -464,7 +465,7 @@ export function SpaceForm({
               checked={shellEnabled}
               onChange={(e) => setShellEnabled(e.currentTarget.checked)}
             />{" "}
-            Enable shell commands
+            {t("Enable shell commands")}
             <span class="sb-help-text">
               For added security, leave shell off unless this space needs to run
               server commands.
@@ -475,9 +476,9 @@ export function SpaceForm({
           {shellEnabled && (
             <Fragment>
               <label for="space-shell-whitelist">
-                Allowed commands
+                {t("Allowed commands")}
                 <span class="sb-help-text">
-                  Space-separated. Leave empty to allow every command.
+                  {t("Space-separated. Leave empty to allow every command.")}
                 </span>
               </label>
               <Input
@@ -498,17 +499,17 @@ export function SpaceForm({
             saveState === "saving" || modeBlocked || (!!id && !activeDirty)
           }
         >
-          {saveState === "saving" ? "Saving…" : id ? "Save changes" : "Create"}
+          {t(saveState === "saving" ? "Saving…" : id ? "Save changes" : "Create")}
         </Button>
         {!id && (
           <a class="sb-button" href={cancelHref}>
-            Cancel
+            {t("Cancel")}
           </a>
         )}
       </div>
       {id && section === "general" && (
         <div class="sb-danger-zone">
-          <h3>Remove space</h3>
+          <h3>{t("Remove space")}</h3>
           <p class="sb-help-text">
             Remove this space from the server. Files on disk are kept.
           </p>
@@ -540,7 +541,7 @@ export function SpaceForm({
               }
             }}
           >
-            Remove space
+            {t("Remove space")}
           </Button>
         </div>
       )}

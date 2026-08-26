@@ -2,6 +2,7 @@ import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import type { Conflicts } from "../keys.ts";
 import { prettifyShortcut } from "../../../../plug-api/lib/shortcut.ts";
+import { t } from "../../../../client/i18n.ts";
 
 export function cls(map: Record<string, boolean>): string {
   return Object.entries(map)
@@ -13,10 +14,10 @@ export function cls(map: Record<string, boolean>): string {
 export function ChordTokens({ tokens }: { tokens: string[] }) {
   return (
     <>
-      {tokens.map((t, i) => (
+      {tokens.map((token, i) => (
         <Fragment key={i}>
-          {i > 0 && <span class="cfg-chord-sep">then</span>}
-          <kbd class="cfg-chord-key">{prettifyShortcut(t)}</kbd>
+          {i > 0 && <span class="cfg-chord-sep">{t("then")}</span>}
+          <kbd class="cfg-chord-key">{prettifyShortcut(token)}</kbd>
         </Fragment>
       ))}
     </>
@@ -26,7 +27,7 @@ export function ChordTokens({ tokens }: { tokens: string[] }) {
 export function ChordChips({ binding }: { binding: string }) {
   const tokens = binding.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) {
-    return <span class="cfg-shortcut-empty">none</span>;
+    return <span class="cfg-shortcut-empty">{t("none")}</span>;
   }
   return <ChordTokens tokens={tokens} />;
 }
@@ -44,8 +45,8 @@ function describeConflict(c: Conflicts): {
       severity: "error",
       message: (
         <>
-          ⚠ unreachable — <strong>{e.name}</strong> (<code>{e.binding}</code>){" "}
-          fires before you can press more keys
+          {t("⚠ unreachable —")} <strong>{e.name}</strong> (
+          <code>{e.binding}</code>) {t("fires before you can press more keys")}
         </>
       ),
       tooltip: c.otherIsPrefix.map((x) => `${x.name}: ${x.binding}`).join("\n"),
@@ -57,7 +58,7 @@ function describeConflict(c: Conflicts): {
       severity: "error",
       message: (
         <>
-          ⚠ already bound to <strong>{e.name}</strong>
+          {t("⚠ already bound to")} <strong>{e.name}</strong>
         </>
       ),
       tooltip: c.duplicate.map((x) => `${x.name}: ${x.binding}`).join("\n"),
@@ -67,14 +68,17 @@ function describeConflict(c: Conflicts): {
     const e = c.prefixOfOther[0];
     const more =
       c.prefixOfOther.length > 1
-        ? ` (+${c.prefixOfOther.length - 1} more)`
+        ? t(" (+{count} more)").replace(
+            "{count}",
+            String(c.prefixOfOther.length - 1),
+          )
         : "";
     return {
       severity: "warn",
       message: (
         <>
-          This is the start of <strong>{e.name}</strong> (
-          <code>{e.binding}</code>){more} — press another key to continue
+          {t("This is the start of")} <strong>{e.name}</strong> (
+          <code>{e.binding}</code>){more} {t("— press another key to continue")}
         </>
       ),
       tooltip: c.prefixOfOther.map((x) => `${x.name}: ${x.binding}`).join("\n"),
@@ -98,9 +102,9 @@ export function RecordingPreview({
       severity: "warn",
       message: (
         <>
-          Key bindings must start with a modifier (<kbd>Ctrl</kbd>,{" "}
-          <kbd>Cmd</kbd>, <kbd>Alt</kbd>, or <kbd>Mod</kbd>) —{" "}
-          <code>{invalidFirstKey}</code> ignored
+          {t("Key bindings must start with a modifier")} (<kbd>Ctrl</kbd>,{" "}
+          <kbd>Cmd</kbd>, <kbd>Alt</kbd>, {t("or")} <kbd>Mod</kbd>) —{" "}
+          <code>{invalidFirstKey}</code> {t("ignored")}
         </>
       ),
       tooltip: "",
@@ -115,7 +119,7 @@ export function RecordingPreview({
       })}
     >
       {tokens.length === 0 ? (
-        <em>Press keys…</em>
+        <em>{t("Press keys…")}</em>
       ) : (
         <ChordTokens tokens={tokens} />
       )}
@@ -132,7 +136,7 @@ export function RecordingPreview({
         </span>
       ) : (
         <span class="cfg-recording-hint">
-          Enter to commit · Esc to cancel · ⌫ to undo
+          {t("Enter to commit · Esc to cancel · ⌫ to undo")}
         </span>
       )}
     </span>
