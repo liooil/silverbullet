@@ -8,6 +8,7 @@ pub mod authorizer;
 pub mod config;
 pub mod cookie;
 pub mod headless_token;
+pub mod header_authorizer;
 pub mod identity;
 pub mod jwt_authorizer;
 pub mod lockout;
@@ -22,6 +23,7 @@ pub use cookie::{
     CookieOptions,
 };
 pub use headless_token::{headless_cookie_name, HeadlessTokenAuthorizer};
+pub use header_authorizer::{HeaderAuthorizer, proxy_auth_enabled};
 pub use identity::{clean_email, clean_full_name, username_only, IdentityResolver, UserProfile};
 pub use jwt_authorizer::JwtAuthorizer;
 pub use lockout::LockoutTimer;

@@ -364,7 +364,21 @@ fn try_build_state(
     // admin-or-member authorization policy.
     let headless_token = generate_token();
     let (authorizer, login): AuthPair = match &deps.auth {
-        InstanceAuth::Single(None) => (None, None),
+        InstanceAuth::Single(None) => {
+            // Proxy-auth mode: Traefik/Authentik in front authenticates and
+            // injects the identity header; SilverBullet trusts it. No login
+            // flow is needed.
+            if crate::auth::proxy_auth_enabled() {
+                (
+                    Some(Arc::new(
+                        crate::auth::HeaderAuthorizer::from_env(),
+                    )),
+                    None,
+                )
+            } else {
+                (None, None)
+            }
+        }
         InstanceAuth::Single(Some(config)) => {
             build_env_style_auth(id, &folder, prefix, config, &headless_token)?
         }
