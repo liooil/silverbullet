@@ -9,6 +9,7 @@ pub mod fs_guard;
 pub mod handlers;
 pub mod metrics;
 pub mod multi;
+pub mod perm;
 pub mod revisions;
 pub mod router;
 pub mod runtime;
@@ -55,6 +56,7 @@ mod test_support {
             theme_color: "#e1e1e1".into(),
             space_description: "Powerful and programmable note taking app".into(),
             authorizer: None,
+            perm: None,
             login: None,
             shell: crate::shell::ShellConfig {
                 enabled: true,

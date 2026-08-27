@@ -72,6 +72,8 @@ pub struct ServerState {
     /// Authentication strategy for protected routes. `None` means the server is
     /// open (no authentication).
     pub authorizer: Option<Arc<dyn RequestAuthorizer>>,
+    /// POSIX permission enforcement (proxy-auth mode). `None` disables checks.
+    pub perm: Option<Arc<crate::perm::PermissionChecker>>,
     /// The login flow's issuing side (standalone server). `None` mirrors
     /// `authorizer == None` (an open server). Shares the `Authenticator` with
     /// the `authorizer` via `Arc`.

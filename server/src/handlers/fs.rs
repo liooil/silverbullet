@@ -74,8 +74,15 @@ pub async fn handle_fs_list(State(state): State<Arc<ServerState>>) -> impl IntoR
 pub async fn handle_fs_get(
     State(state): State<Arc<ServerState>>,
     Path(path): Path<String>,
+    Extension(actor): Extension<Actor>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
+    // POSIX permission check (proxy-auth mode): read bit for the request identity.
+    if let Some(perm) = &state.perm {
+        if perm.check_read(&actor, &path).is_err() {
+            return (StatusCode::FORBIDDEN, "Forbidden").into_response();
+        }
+    }
     // Metadata-only probe.
     if headers.get("X-Get-Meta").is_some() {
         let state_inner = state.clone();
@@ -269,6 +276,12 @@ pub async fn handle_fs_put(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> impl IntoResponse {
+    // POSIX permission check (proxy-auth mode): write bit for the request identity.
+    if let Some(perm) = &state.perm {
+        if perm.check_write(&actor, &path).is_err() {
+            return (StatusCode::FORBIDDEN, "Forbidden").into_response();
+        }
+    }
     let meta = file_meta_from_headers(&headers, &path);
     let if_match = headers
         .get(axum::http::header::IF_MATCH)
@@ -340,6 +353,12 @@ pub async fn handle_fs_delete(
     Extension(actor): Extension<Actor>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
+    // POSIX permission check (proxy-auth mode): write bit for the request identity.
+    if let Some(perm) = &state.perm {
+        if perm.check_write(&actor, &path).is_err() {
+            return (StatusCode::FORBIDDEN, "Forbidden").into_response();
+        }
+    }
     let if_match = headers
         .get(axum::http::header::IF_MATCH)
         .map(|v| v.to_str().unwrap_or("").to_string());

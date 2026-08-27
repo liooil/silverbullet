@@ -476,7 +476,7 @@ fn try_build_state(
             sync_protocol_version: 2,
             revisions: config.revisions,
         },
-        space_folder_path: folder_str,
+        space_folder_path: folder_str.clone(),
         version: ServerVersion::Static(deps.version.clone()),
         host_url_prefix: prefix.to_string(),
         additional_head_html: config.head_html.clone(),
@@ -484,6 +484,7 @@ fn try_build_state(
         space_description: config.description.clone(),
         authorizer,
         login,
+        perm: crate::perm::PermissionChecker::from_env(&folder_str),
         shell: ShellConfig {
             enabled: shell_enabled,
             whitelist: config.shell.whitelist.clone(),
