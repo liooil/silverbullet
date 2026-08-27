@@ -1,0 +1,23 @@
+# Local build for the liooil/silverbullet feat/authentik-members fork
+# (GitLab OIDC adaptation). The binary is built natively on the host (Arch,
+# glibc >= 2.39) so the runtime must ship a matching-or-newer glibc:
+# debian:trixie ships glibc 2.41. Matches the upstream container's root-run
+# behavior.
+FROM debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl wget bash tini \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV SB_HOSTNAME=0.0.0.0 \
+    SB_FOLDER=/space \
+    SB_PORT=3000
+
+EXPOSE 3000
+HEALTHCHECK CMD curl --fail "http://localhost:$SB_PORT/.instance" || exit 1
+
+COPY docker-entrypoint.local.sh /docker-entrypoint.sh
+COPY silverbullet-server /silverbullet
+RUN chmod +x /silverbullet /docker-entrypoint.sh
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/docker-entrypoint.sh"]

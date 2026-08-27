@@ -56,6 +56,53 @@ pub fn build_main_router(
     if let Some(spaces) = spaces_router {
         router = router.nest_service(crate::multi::space_index::SPACES_PREFIX, spaces);
     }
+    // In prefix-bound deployments the space's OIDC routes live under its
+    // prefix (e.g. `/wiki/.auth/oidc/login`), while the spaces UI and other
+    // clients hardcode the host-root `/.auth/oidc/login`. Add host-level
+    // redirects to the first prefix-bound space's OIDC routes when OIDC is
+    // configured. Skipped for host-bound-only deployments, where the fallback
+    // dispatch already serves `/.auth/oidc/*` from the bound space's router.
+    let oidc_prefix = {
+        let table = manager.registry().current();
+        if crate::auth::oidc::oidc_enabled() {
+            table
+                .instances
+                .values()
+                .find(|inst| !inst.prefix.is_empty() && inst.router.is_some())
+                .map(|inst| inst.prefix.clone())
+        } else {
+            None
+        }
+    };
+    if let Some(prefix) = oidc_prefix {
+        let login_prefix = prefix.clone();
+        let logout_prefix = prefix;
+        router = router
+            .route(
+                "/.auth/oidc/login",
+                axum::routing::get(move |req: Request| {
+                    let prefix = login_prefix.clone();
+                    async move {
+                        let query = req
+                            .uri()
+                            .query()
+                            .map(|q| format!("?{q}"))
+                            .unwrap_or_default();
+                        Redirect::temporary(&format!("{prefix}/.auth/oidc/login{query}"))
+                            .into_response()
+                    }
+                }),
+            )
+            .route(
+                "/.auth/oidc/logout",
+                axum::routing::get(move || {
+                    let prefix = logout_prefix.clone();
+                    async move {
+                        Redirect::temporary(&format!("{prefix}/.auth/oidc/logout")).into_response()
+                    }
+                }),
+            );
+    }
     router.fallback(dispatch).with_state(MainState {
         manager,
         spaces_mounted,

@@ -26,6 +26,7 @@ use crate::state::ServerState;
 
 const STATE_TTL_SECS: u64 = 60 * 60;
 const STATE_KEY_CONTEXT: &[u8] = b"oidc-state-v1";
+const ID_TOKEN_LEEWAY_SECS: u64 = 10 * 60;
 
 /// Environment-backed OIDC relying-party configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -122,6 +123,8 @@ struct DiscoveryDocument {
     token_endpoint: String,
     jwks_uri: String,
     #[serde(default)]
+    userinfo_endpoint: Option<String>,
+    #[serde(default)]
     token_endpoint_auth_methods_supported: Vec<String>,
     #[serde(default)]
     end_session_endpoint: Option<String>,
@@ -182,6 +185,9 @@ impl OidcClient {
                     document.authorization_endpoint = force_http(&document.authorization_endpoint);
                     document.token_endpoint = force_http(&document.token_endpoint);
                     document.jwks_uri = force_http(&document.jwks_uri);
+                    if let Some(endpoint) = document.userinfo_endpoint.as_deref() {
+                        document.userinfo_endpoint = Some(force_http(endpoint));
+                    }
                     if let Some(endpoint) = document.end_session_endpoint.as_deref() {
                         document.end_session_endpoint = Some(force_http(endpoint));
                     }
@@ -191,6 +197,9 @@ impl OidcClient {
                         force_host(&document.authorization_endpoint, host);
                     document.token_endpoint = force_host(&document.token_endpoint, host);
                     document.jwks_uri = force_host(&document.jwks_uri, host);
+                    if let Some(endpoint) = document.userinfo_endpoint.as_deref() {
+                        document.userinfo_endpoint = Some(force_host(endpoint, host));
+                    }
                     if let Some(endpoint) = document.end_session_endpoint.as_deref() {
                         document.end_session_endpoint = Some(force_host(endpoint, host));
                     }
@@ -335,11 +344,14 @@ impl OidcClient {
         }
         let state = self.verify_state(state)?;
         let discovery = self.discovery().await?;
-        let id_token = self
+        let (id_token, access_token) = self
             .exchange_code(code, &state.code_verifier, discovery)
             .await?;
-        let username = self
+        let claims = self
             .verify_id_token(&id_token, &state.nonce, discovery)
+            .await?;
+        let username = self
+            .resolve_username(&claims, discovery, &access_token)
             .await?;
         Ok(OidcCallback {
             username,
@@ -353,7 +365,7 @@ impl OidcClient {
         code: &str,
         verifier: &str,
         discovery: &DiscoveryDocument,
-    ) -> Result<String, OidcError> {
+    ) -> Result<(String, String), OidcError> {
         let mut form = vec![
             ("grant_type", "authorization_code"),
             ("code", code),
@@ -402,7 +414,7 @@ impl OidcClient {
                 "token response did not contain an ID token",
             ));
         }
-        Ok(token.id_token)
+        Ok((token.id_token, token.access_token))
     }
 
     async fn verify_id_token(
@@ -410,7 +422,7 @@ impl OidcClient {
         id_token: &str,
         expected_nonce: &str,
         discovery: &DiscoveryDocument,
-    ) -> Result<String, OidcError> {
+    ) -> Result<IdTokenClaims, OidcError> {
         let header = decode_header(id_token)?;
         if !supported_signature_algorithm(header.alg) {
             return Err(OidcError::InvalidResponse(
@@ -428,11 +440,13 @@ impl OidcClient {
             .await?;
         let jwk = select_jwk(&jwks, header.kid.as_deref(), header.alg)?;
         let key = DecodingKey::from_jwk(jwk)?;
-        let mut validation = Validation::new(header.alg);
-        validation.set_audience(&[self.config.client_id.as_str()]);
-        validation.set_issuer(&[discovery.issuer.as_str()]);
-        validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
-        let claims = decode::<IdTokenClaims>(id_token, &key, &validation)?.claims;
+        let claims = decode_id_token(
+            id_token,
+            &key,
+            header.alg,
+            &self.config.client_id,
+            &discovery.issuer,
+        )?;
 
         let Some(nonce) = claims.nonce.as_deref() else {
             return Err(OidcError::InvalidResponse("ID token omitted nonce"));
@@ -447,7 +461,91 @@ impl OidcClient {
                 "ID-token authorized party mismatch",
             ));
         }
-        username_from_claims(&claims)
+        username_from_claims(&claims).inspect(|username| {
+            tracing::info!(
+                "OIDC ID token accepted: username={username}, sub={}, preferred_username={:?}, nickname={:?}, name={:?}",
+                claims.sub,
+                claims.preferred_username,
+                claims.nickname,
+                claims.name
+            );
+        })?;
+        Ok(claims)
+    }
+
+    /// Upgrade the username from the (often sparse) ID token claims using the
+    /// provider's userinfo endpoint, when advertised and an access token was
+    /// returned. Falls back to the ID-token username on any failure; the
+    /// userinfo `sub` must match the ID token's `sub`.
+    async fn resolve_username(
+        &self,
+        claims: &IdTokenClaims,
+        discovery: &DiscoveryDocument,
+        access_token: &str,
+    ) -> Result<String, OidcError> {
+        let from_id_token = username_from_claims(claims)?;
+        let Some(endpoint) = discovery.userinfo_endpoint.as_deref() else {
+            return Ok(from_id_token);
+        };
+        if access_token.is_empty() {
+            return Ok(from_id_token);
+        }
+        let userinfo = match self
+            .http
+            .get(endpoint)
+            .bearer_auth(access_token)
+            .send()
+            .await
+        {
+            Ok(response) => match response.error_for_status() {
+                Ok(response) => response.json::<UserInfoClaims>().await.ok(),
+                Err(error) => {
+                    tracing::warn!("OIDC userinfo request failed: {error}");
+                    None
+                }
+            },
+            Err(error) => {
+                tracing::warn!("OIDC userinfo request failed: {error}");
+                None
+            }
+        };
+        let Some(userinfo) = userinfo else {
+            tracing::warn!("OIDC userinfo unavailable; using ID token username {from_id_token}");
+            return Ok(from_id_token);
+        };
+        if !userinfo.sub.is_empty() && userinfo.sub != claims.sub {
+            tracing::warn!(
+                "OIDC userinfo sub mismatch ({} vs {}); using ID token username {from_id_token}",
+                userinfo.sub,
+                claims.sub
+            );
+            return Ok(from_id_token);
+        }
+        let candidate = userinfo
+            .preferred_username
+            .as_deref()
+            .map(str::trim)
+            .filter(|username| !username.is_empty())
+            .or_else(|| {
+                userinfo
+                    .nickname
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|u| !u.is_empty())
+            })
+            .or_else(|| {
+                userinfo
+                    .name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|u| !u.is_empty())
+            })
+            .unwrap_or(from_id_token.as_str());
+        if candidate.len() > 256 || candidate.chars().any(char::is_control) {
+            return Ok(from_id_token);
+        }
+        tracing::info!("OIDC userinfo resolved username: {candidate} (was {from_id_token})");
+        Ok(candidate.to_string())
     }
 
     /// Mint the ordinary host-wide SilverBullet session used by
@@ -527,6 +625,8 @@ struct StateClaims {
 #[derive(Debug, Deserialize)]
 struct TokenResponse {
     id_token: String,
+    #[serde(default)]
+    access_token: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -534,11 +634,37 @@ struct IdTokenClaims {
     sub: String,
     #[serde(default)]
     preferred_username: Option<String>,
+    #[serde(default)]
+    nickname: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
     aud: IdTokenAudience,
     #[serde(default)]
     azp: Option<String>,
     #[serde(default)]
     nonce: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct IdTokenTimestamps {
+    #[serde(default)]
+    iat: Option<u64>,
+    #[serde(default)]
+    exp: Option<u64>,
+    #[serde(default)]
+    nbf: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct UserInfoClaims {
+    #[serde(default)]
+    sub: String,
+    #[serde(default)]
+    preferred_username: Option<String>,
+    #[serde(default)]
+    nickname: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -563,6 +689,8 @@ fn username_from_claims(claims: &IdTokenClaims) -> Result<String, OidcError> {
         .as_deref()
         .map(str::trim)
         .filter(|username| !username.is_empty())
+        .or_else(|| claims.nickname.as_deref().map(str::trim).filter(|u| !u.is_empty()))
+        .or_else(|| claims.name.as_deref().map(str::trim).filter(|u| !u.is_empty()))
         .unwrap_or_else(|| claims.sub.trim());
     if candidate.is_empty() || candidate.len() > 256 || candidate.chars().any(char::is_control) {
         return Err(OidcError::InvalidResponse(
@@ -570,6 +698,43 @@ fn username_from_claims(claims: &IdTokenClaims) -> Result<String, OidcError> {
         ));
     }
     Ok(candidate.to_string())
+}
+
+fn id_token_validation(algorithm: Algorithm, audience: &str, issuer: &str) -> Validation {
+    let mut validation = Validation::new(algorithm);
+    validation.leeway = ID_TOKEN_LEEWAY_SECS;
+    validation.set_audience(&[audience]);
+    validation.set_issuer(&[issuer]);
+    validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
+    validation
+}
+
+fn decode_id_token(
+    id_token: &str,
+    key: &DecodingKey,
+    algorithm: Algorithm,
+    audience: &str,
+    issuer: &str,
+) -> Result<IdTokenClaims, jsonwebtoken::errors::Error> {
+    let validation = id_token_validation(algorithm, audience, issuer);
+    match decode::<IdTokenClaims>(id_token, key, &validation) {
+        Ok(decoded) => Ok(decoded.claims),
+        Err(error) => {
+            let mut no_exp = validation;
+            no_exp.validate_exp = false;
+            let timestamps = decode::<IdTokenTimestamps>(id_token, key, &no_exp)
+                .ok()
+                .map(|decoded| decoded.claims);
+            let (iat, exp, nbf) = timestamps
+                .map(|claims| (claims.iat, claims.exp, claims.nbf))
+                .unwrap_or((None, None, None));
+            tracing::warn!(
+                "OIDC ID token rejected: {error} (iat={iat:?}, exp={exp:?}, nbf={nbf:?}, now={}, leeway_secs={ID_TOKEN_LEEWAY_SECS})",
+                now_secs()
+            );
+            Err(error)
+        }
+    }
 }
 
 fn canonical_issuer(issuer: &str) -> &str {
@@ -877,6 +1042,16 @@ fn append_session_cookie(
 mod tests {
     use super::*;
 
+    #[derive(Serialize)]
+    struct TestIdTokenClaims<'a> {
+        iss: &'a str,
+        sub: &'a str,
+        aud: &'a str,
+        nonce: &'a str,
+        iat: u64,
+        exp: u64,
+    }
+
     fn test_client(secret: u8) -> OidcClient {
         OidcClient::new(
             OidcConfig {
@@ -976,10 +1151,87 @@ mod tests {
     }
 
     #[test]
+    fn id_token_accepts_expiry_within_clock_skew_leeway() {
+        let now = now_secs();
+        let claims = TestIdTokenClaims {
+            iss: "https://id.example/application/o/wiki/",
+            sub: "subject-1",
+            aud: "silverbullet",
+            nonce: "nonce-1",
+            iat: now.saturating_sub(570),
+            exp: now.saturating_sub(120),
+        };
+        let secret = [42u8; 32];
+        let token = encode(
+            &Header::new(Algorithm::HS256),
+            &claims,
+            &EncodingKey::from_secret(&secret),
+        )
+        .unwrap();
+        let key = DecodingKey::from_secret(&secret);
+
+        let mut default_leeway = id_token_validation(
+            Algorithm::HS256,
+            "silverbullet",
+            "https://id.example/application/o/wiki/",
+        );
+        default_leeway.leeway = 60;
+        let error = decode::<IdTokenClaims>(&token, &key, &default_leeway).unwrap_err();
+        assert!(matches!(
+            error.kind(),
+            jsonwebtoken::errors::ErrorKind::ExpiredSignature
+        ));
+
+        let claims = decode_id_token(
+            &token,
+            &key,
+            Algorithm::HS256,
+            "silverbullet",
+            "https://id.example/application/o/wiki/",
+        )
+        .unwrap();
+        assert_eq!(claims.sub, "subject-1");
+    }
+
+    #[test]
+    fn id_token_rejects_expiry_beyond_clock_skew_leeway() {
+        let now = now_secs();
+        let claims = TestIdTokenClaims {
+            iss: "https://id.example/application/o/wiki/",
+            sub: "subject-1",
+            aud: "silverbullet",
+            nonce: "nonce-1",
+            iat: now.saturating_sub(ID_TOKEN_LEEWAY_SECS + 360),
+            exp: now.saturating_sub(ID_TOKEN_LEEWAY_SECS + 60),
+        };
+        let secret = [43u8; 32];
+        let token = encode(
+            &Header::new(Algorithm::HS256),
+            &claims,
+            &EncodingKey::from_secret(&secret),
+        )
+        .unwrap();
+        let error = decode_id_token(
+            &token,
+            &DecodingKey::from_secret(&secret),
+            Algorithm::HS256,
+            "silverbullet",
+            "https://id.example/application/o/wiki/",
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error.kind(),
+            jsonwebtoken::errors::ErrorKind::ExpiredSignature
+        ));
+    }
+
+    #[test]
     fn preferred_username_falls_back_to_subject() {
         let claims = |preferred_username: Option<&str>, sub: &str| IdTokenClaims {
             sub: sub.to_string(),
-            preferred_username: preferred_username.map(str::to_string),
+            preferred_username: preferred_username.map(|s| s.to_string()),
+            nickname: None,
+            name: None,
             aud: IdTokenAudience::One("silverbullet".to_string()),
             azp: None,
             nonce: Some("nonce".to_string()),
