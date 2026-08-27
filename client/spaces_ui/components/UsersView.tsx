@@ -103,7 +103,7 @@ export function UserList({
           {oidc ? (
             <p class="sb-help-text">
               {t(
-                "Users are managed in the identity provider (Authentik) — this list is read-only here.",
+                "Users are managed in the identity provider (GitLab) — this list is read-only here.",
               )}
             </p>
           ) : (
@@ -305,7 +305,7 @@ export function UserDetail({
         {oidc ? (
           <p class="sb-help-text">
             {t(
-              "Full name and email are managed in the identity provider (Authentik).",
+              "Full name and email are managed in the identity provider (GitLab).",
             )}
           </p>
         ) : (

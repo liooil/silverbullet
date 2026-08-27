@@ -166,7 +166,7 @@ fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<Stri
             .then_some(claims.username);
     }
     if state.proxy_auth_enabled {
-        // Proxy-auth mode: Authentik (via the Traefik layer) is the identity
+        // Proxy-auth mode: the upstream identity provider is the identity
         // source; there is no SB session cookie to verify.
         let ctx = crate::auth::AuthContext {
             method: &axum::http::Method::GET,
@@ -275,7 +275,7 @@ async fn handle_shell(
     _headers: HeaderMap,
 ) -> Response {
     // The shell is served to everyone — anonymous included. OIDC deployments
-    // have no usable account/password form (accounts live in Authentik), so
+    // have no usable account/password form (accounts live in the identity provider (GitLab)), so
     // the client renders a read-only space list with a sign-in button when
     // its session request comes back 401; `data-oidc` tells it which mode it
     // is in. Every data endpoint behind the shell still authorizes per

@@ -170,7 +170,7 @@ impl UserStore {
     }
 
     /// Open an empty store WITHOUT writing `users.json`. Used in proxy-auth
-    /// mode where Authentik is the identity source of record.
+    /// mode where the identity provider is the identity source of record.
     pub fn empty(root: &Path) -> Result<Arc<Self>, String> {
         Ok(Arc::new(Self {
             path: root.join(USERS_FILE),

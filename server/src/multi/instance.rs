@@ -397,7 +397,7 @@ fn try_build_state(
             )
         }
         InstanceAuth::Accounts { .. } => {
-            // Proxy-auth mode: Authentik (via the Traefik layer) is the
+            // Proxy-auth mode: the upstream identity provider is the
             // identity source; the space's `members` list decides access.
             // No SB login flow (`users.json`) is involved.
             let members: BTreeSet<String> = config.members.keys().cloned().collect();

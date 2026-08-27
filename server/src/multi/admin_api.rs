@@ -88,7 +88,7 @@ impl AdminState {
                 authenticator: authenticator_for_state.clone(),
             };
         }
-        // Proxy-auth mode: Authentik is the identity source; administrators
+        // Proxy-auth mode: the identity provider is the identity source; administrators
         // come from SB_PROXY_ADMINS (members set is empty here — the admin
         // API is admin-only, not space-member scoped).
         if crate::auth::proxy_auth_enabled() {
@@ -421,7 +421,7 @@ async fn handle_delete(
 
 // --- Account management (users.json via `UserStore`) ---------------------
 //
-// In OIDC mode accounts live in Authentik: listing is served from the
+// In OIDC mode accounts live in the identity provider (GitLab): listing is served from the
 // configured directory when present, and every account-mutating endpoint is
 // refused — writing to the empty local store would either fail or silently
 // create accounts nobody can log into.

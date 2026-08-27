@@ -222,10 +222,10 @@ export function App() {
           class="sb-link-button sb-logout"
           onClick={async () => {
             // OIDC mode: `api/logout` only clears the local cookie and would
-            // bounce straight back through Authentik's still-live SSO session
+            // bounce straight back through the provider's still-live SSO session
             // ("auto re-login"). Go through the OIDC logout route instead,
             // which clears the cookie and runs RP-initiated logout at
-            // Authentik (end-session), returning to the wiki root.
+            // the provider (end-session), returning to the wiki root.
             if (auth.oidc) {
               location.assign("/.auth/oidc/logout");
               return;

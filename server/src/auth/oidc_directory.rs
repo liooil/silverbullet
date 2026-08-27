@@ -1,13 +1,14 @@
-//! Optional Authentik user-directory client for OIDC deployments.
+//! Optional GitLab user-directory client for OIDC deployments.
 //!
 //! In OIDC mode SilverBullet has no account store of its own — identities live
-//! in Authentik. The space manager's member picker and Users tab are backed by
+//! in GitLab. The space manager's member picker and Users tab are backed by
 //! `GET /api/users`, which is empty unless this client is configured. When
-//! `SB_OIDC_DIRECTORY_URL` and `SB_OIDC_DIRECTORY_TOKEN` are both set, the
-//! server pulls the (active) user list from Authentik's REST API and serves it
+//! `SB_OIDC_DIRECTORY_URL` (GitLab base URL) and `SB_OIDC_DIRECTORY_TOKEN` (a
+//! GitLab personal access token with at least `read_user` scope) are both set,
+//! the server pulls the active user list from GitLab's REST API and serves it
 //! through the same endpoint, so an administrator can grant space membership
-//! to any Authentik user by username — the same `preferred_username` the OIDC
-//! login records. Authorization stays entirely in SilverBullet; Authentik is
+//! to any GitLab user by username — the same `preferred_username` the OIDC
+//! login records. Authorization stays entirely in SilverBullet; GitLab is
 //! only the directory of record.
 
 use std::sync::Mutex;
@@ -23,18 +24,7 @@ pub struct DirectoryUser {
     pub email: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-struct UsersPage {
-    pagination: Pagination,
-    results: Vec<UserRecord>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Pagination {
-    /// Next page number, or `null` on the last page.
-    next: Option<u32>,
-}
-
+/// One entry of GitLab's `GET /api/v4/users` array response.
 #[derive(Debug, Deserialize)]
 struct UserRecord {
     username: String,
@@ -42,16 +32,12 @@ struct UserRecord {
     name: Option<String>,
     #[serde(default)]
     email: Option<String>,
+    /// `active` / `blocked` / `deactivated` / `ldap_blocked`.
     #[serde(default)]
-    is_active: bool,
-    /// `internal` / `external` are real people; the `*_service_account`
-    /// variants are Authentik machinery (outposts, client-credentials apps)
-    /// that can never complete an interactive login.
-    #[serde(default)]
-    r#type: String,
+    state: String,
 }
 
-/// Fetches and briefly caches the Authentik user list. Constructed only when
+/// Fetches and briefly caches the GitLab user list. Constructed only when
 /// both `SB_OIDC_DIRECTORY_URL` and `SB_OIDC_DIRECTORY_TOKEN` are set; absent
 /// otherwise, keeping the admin API on its existing account-store behavior.
 pub struct OidcDirectory {
@@ -61,9 +47,9 @@ pub struct OidcDirectory {
     cache: Mutex<Option<(Instant, Vec<DirectoryUser>)>>,
 }
 
-/// How long a directory listing is reused before Authentik is asked again.
+/// How long a directory listing is reused before GitLab is asked again.
 const CACHE_TTL: Duration = Duration::from_secs(60);
-const PAGE_SIZE: u32 = 200;
+const PAGE_SIZE: u32 = 100;
 
 impl OidcDirectory {
     pub fn from_env() -> Option<Self> {
@@ -103,11 +89,11 @@ impl OidcDirectory {
 
     async fn fetch_all(&self) -> Result<Vec<DirectoryUser>, String> {
         let mut users = Vec::new();
-        let mut page: Option<u32> = Some(1);
-        while let Some(page_number) = page {
+        let mut page: u32 = 1;
+        loop {
             let url = format!(
-                "{}/api/v3/core/users/?page_size={}&ordering=username&page={}",
-                self.base_url, PAGE_SIZE, page_number
+                "{}/api/v4/users?per_page={}&page={}&active=true&blocked=false",
+                self.base_url, PAGE_SIZE, page
             );
             let response = self
                 .http
@@ -118,28 +104,29 @@ impl OidcDirectory {
                 .map_err(|e| format!("directory request failed: {e}"))?
                 .error_for_status()
                 .map_err(|e| format!("directory request failed: {e}"))?;
-            let body: UsersPage = response
+            let records: Vec<UserRecord> = response
                 .json()
                 .await
                 .map_err(|e| format!("directory response was not JSON: {e}"))?;
+            let before = users.len();
             users.extend(
-                body.results
+                records
                     .into_iter()
-                    .filter(|record| {
-                        record.is_active
-                            && record.r#type != "service_account"
-                            && record.r#type != "internal_service_account"
-                    })
+                    .filter(|record| record.state == "active")
                     .map(|record| DirectoryUser {
                         username: record.username,
                         full_name: record.name,
                         email: record.email,
                     }),
             );
-            // Authentik's PageNumberPagination reports the next page *number*,
-            // with `0` (not `null`) marking the last page.
-            page = body.pagination.next.filter(|next| *next > 0);
+            // GitLab returns at most PAGE_SIZE records per page; a shorter
+            // page (or an empty one) means we have reached the end.
+            if users.len() - before < PAGE_SIZE as usize {
+                break;
+            }
+            page += 1;
         }
+        users.sort_by(|a, b| a.username.cmp(&b.username));
         Ok(users)
     }
 }

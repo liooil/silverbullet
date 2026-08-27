@@ -24,7 +24,7 @@ use crate::auth::cookie::{
 use crate::auth::login::SESSION_EXPIRY_SECS;
 use crate::state::ServerState;
 
-const STATE_TTL_SECS: u64 = 10 * 60;
+const STATE_TTL_SECS: u64 = 60 * 60;
 const STATE_KEY_CONTEXT: &[u8] = b"oidc-state-v1";
 
 /// Environment-backed OIDC relying-party configuration.
@@ -34,6 +34,19 @@ pub struct OidcConfig {
     pub client_id: String,
     pub client_secret: String,
     pub redirect_uri: String,
+    /// Rewrite every discovered provider endpoint to `http` (for HTTP-only
+    /// providers — e.g. an internal GitLab whose discovery document
+    /// advertises `https` endpoints that are not actually reachable).
+    pub force_http: bool,
+    /// Override the authority (host[:port]) of every discovered provider
+    /// endpoint. Lets the *browser* reach the provider via a stable IP even
+    /// while DNS is being migrated (e.g. gitlab.bxplc.cn resolving to the new
+    /// server for the browser while the OAuth app only exists on the old one).
+    pub force_host: Option<String>,
+    /// Disable PKCE (RFC 7636) for providers whose token endpoint rejects the
+    /// code verifier even when the challenge round-tripped (seen with some
+    /// GitLab/Doorkeeper versions). Only for confidential clients.
+    pub disable_pkce: bool,
 }
 
 impl OidcConfig {
@@ -51,6 +64,23 @@ impl OidcConfig {
                 .unwrap_or_default()
                 .trim()
                 .to_string(),
+            force_http: matches!(
+                std::env::var("SB_OIDC_FORCE_HTTP")
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "1" | "true" | "yes" | "on"
+            ),
+            force_host: nonempty_env("SB_OIDC_FORCE_HOST"),
+            disable_pkce: matches!(
+                std::env::var("SB_OIDC_DISABLE_PKCE")
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "1" | "true" | "yes" | "on"
+            ),
         })
     }
 }
@@ -73,6 +103,8 @@ pub enum OidcError {
     InvalidConfiguration(String),
     #[error("OIDC provider request failed: {0}")]
     Http(#[from] reqwest::Error),
+    #[error("OIDC provider token exchange failed ({status}): {body}")]
+    TokenExchange { status: u16, body: String },
     #[error("OIDC JWT validation failed: {0}")]
     Jwt(#[from] jsonwebtoken::errors::Error),
     #[error("invalid OIDC state: {0}")]
@@ -127,7 +159,7 @@ impl OidcClient {
                     "{}/.well-known/openid-configuration",
                     self.config.issuer.trim_end_matches('/')
                 );
-                let document = self
+                let mut document = self
                     .http
                     .get(url)
                     .send()
@@ -146,6 +178,23 @@ impl OidcClient {
                 if let Some(endpoint) = document.end_session_endpoint.as_deref() {
                     validate_endpoint("end_session_endpoint", endpoint)?;
                 }
+                if self.config.force_http {
+                    document.authorization_endpoint = force_http(&document.authorization_endpoint);
+                    document.token_endpoint = force_http(&document.token_endpoint);
+                    document.jwks_uri = force_http(&document.jwks_uri);
+                    if let Some(endpoint) = document.end_session_endpoint.as_deref() {
+                        document.end_session_endpoint = Some(force_http(endpoint));
+                    }
+                }
+                if let Some(host) = self.config.force_host.as_deref() {
+                    document.authorization_endpoint =
+                        force_host(&document.authorization_endpoint, host);
+                    document.token_endpoint = force_host(&document.token_endpoint, host);
+                    document.jwks_uri = force_host(&document.jwks_uri, host);
+                    if let Some(endpoint) = document.end_session_endpoint.as_deref() {
+                        document.end_session_endpoint = Some(force_host(endpoint, host));
+                    }
+                }
                 Ok(document)
             })
             .await
@@ -155,7 +204,11 @@ impl OidcClient {
     pub async fn authorize_url(&self, return_to: &str) -> Result<String, OidcError> {
         self.validate_login_config()?;
         let discovery = self.discovery().await?;
-        let verifier = random_urlsafe(32)?;
+        let verifier = if self.config.disable_pkce {
+            String::new()
+        } else {
+            random_urlsafe(32)?
+        };
         let nonce = random_urlsafe(24)?;
         let challenge = pkce_challenge(&verifier);
         let state = self.sign_state(
@@ -197,9 +250,12 @@ impl OidcClient {
             .append_pair("redirect_uri", &self.config.redirect_uri)
             .append_pair("scope", "openid profile")
             .append_pair("state", state)
-            .append_pair("code_challenge", challenge)
-            .append_pair("code_challenge_method", "S256")
             .append_pair("nonce", nonce);
+        if !challenge.is_empty() {
+            url.query_pairs_mut()
+                .append_pair("code_challenge", challenge)
+                .append_pair("code_challenge_method", "S256");
+        }
         Ok(url.into())
     }
 
@@ -214,6 +270,7 @@ impl OidcClient {
             return_to: safe_return_to(return_to),
             code_verifier: code_verifier.to_string(),
             nonce: nonce.to_string(),
+            redirect_uri: self.config.redirect_uri.clone(),
             exp: exp as usize,
         };
         Ok(encode(
@@ -224,12 +281,30 @@ impl OidcClient {
     }
 
     fn verify_state(&self, state: &str) -> Result<StateClaims, OidcError> {
-        let claims = decode::<StateClaims>(
+        let result = decode::<StateClaims>(
             state,
             &DecodingKey::from_secret(&self.state_key),
             &Validation::new(Algorithm::HS256),
-        )?
-        .claims;
+        );
+        let claims = match result {
+            Ok(decoded) => decoded.claims,
+            Err(error) => {
+                let mut no_exp = Validation::new(Algorithm::HS256);
+                no_exp.validate_exp = false;
+                let exp = decode::<StateClaims>(
+                    state,
+                    &DecodingKey::from_secret(&self.state_key),
+                    &no_exp,
+                )
+                .ok()
+                .map(|decoded| decoded.claims.exp);
+                tracing::warn!(
+                    "OIDC state rejected: {error} (exp={exp:?}, now={}, ttl_secs={STATE_TTL_SECS})",
+                    now_secs()
+                );
+                return Err(error.into());
+            }
+        };
         if safe_return_to(&claims.return_to) != claims.return_to {
             return Err(OidcError::InvalidState("invalid return path"));
         }
@@ -238,6 +313,11 @@ impl OidcClient {
         }
         if claims.nonce.is_empty() || claims.nonce.len() > 256 {
             return Err(OidcError::InvalidState("invalid nonce"));
+        }
+        if !claims.redirect_uri.is_empty() && claims.redirect_uri != self.config.redirect_uri {
+            return Err(OidcError::InvalidState(
+                "redirect_uri changed since the login was started (SB_OIDC_REDIRECT_URI was modified mid-flow)",
+            ));
         }
         Ok(claims)
     }
@@ -278,8 +358,10 @@ impl OidcClient {
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", self.config.redirect_uri.as_str()),
-            ("code_verifier", verifier),
         ];
+        if !verifier.is_empty() {
+            form.push(("code_verifier", verifier));
+        }
 
         let use_secret_post = !self.config.client_secret.is_empty()
             && discovery
@@ -301,13 +383,20 @@ impl OidcClient {
             request = request.basic_auth(&self.config.client_id, Some(&self.config.client_secret));
         }
 
-        let token = request
+        let response = request
             .form(&form)
             .send()
-            .await?
-            .error_for_status()?
-            .json::<TokenResponse>()
             .await?;
+        let status = response.status();
+        let body_text = response.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(OidcError::TokenExchange {
+                status: status.as_u16(),
+                body: body_text,
+            });
+        }
+        let token: TokenResponse = serde_json::from_str(&body_text)
+            .map_err(|_| OidcError::InvalidResponse("token response was not valid JSON"))?;
         if token.id_token.is_empty() {
             return Err(OidcError::InvalidResponse(
                 "token response did not contain an ID token",
@@ -373,21 +462,17 @@ impl OidcClient {
     }
 
     /// The URL the browser should be sent to after this server clears its own
-    /// session cookie. With a stored ID token this is a full RP-initiated
-    /// logout: the provider's `end_session_endpoint` plus `id_token_hint` and
-    /// a registered `post_logout_redirect_uri` back to this server's origin.
-    /// Without one (no session, or a session minted before tokens were
-    /// recorded) it degrades to the bare end-session endpoint, which still
-    /// ends the provider session and shows its logged-out page.
+    /// session cookie. When the provider advertises an `end_session_endpoint`
+    /// and a stored ID token exists, this is a full RP-initiated logout: the
+    /// endpoint plus `id_token_hint` and a registered
+    /// `post_logout_redirect_uri` back to this server's origin. Without an
+    /// end-session endpoint (e.g. GitLab) it degrades to `/` — the SB session
+    /// is cleared and the user simply lands back on the wiki root.
     async fn logout_url(&self, id_token: Option<&str>) -> String {
         let endpoint = match self.discovery().await {
             Ok(discovery) => discovery.end_session_endpoint.clone(),
             Err(_) => None,
-        }
-        .or_else(|| {
-            let candidate = format!("{}/end-session/", self.config.issuer.trim_end_matches('/'));
-            reqwest::Url::parse(&candidate).ok().map(String::from)
-        });
+        };
         let Some(endpoint) = endpoint else {
             return "/".to_string();
         };
@@ -431,6 +516,11 @@ struct StateClaims {
     return_to: String,
     code_verifier: String,
     nonce: String,
+    /// redirect_uri at authorize time; used to detect config changes between
+    /// authorize and callback (which make GitLab reject the exchange with an
+    /// opaque `invalid_grant`).
+    #[serde(default)]
+    redirect_uri: String,
     exp: usize,
 }
 
@@ -484,6 +574,45 @@ fn username_from_claims(claims: &IdTokenClaims) -> Result<String, OidcError> {
 
 fn canonical_issuer(issuer: &str) -> &str {
     issuer.trim().trim_end_matches('/')
+}
+
+/// Rewrite a provider endpoint to plain `http`, keeping host, port, and path.
+/// Used for HTTP-only providers whose discovery document advertises `https`
+/// endpoints that are not actually reachable (e.g. internal GitLab behind a
+/// plain-HTTP reverse proxy).
+fn force_http(value: &str) -> String {
+    match reqwest::Url::parse(value) {
+        Ok(mut url) => {
+            if url.scheme() == "https" {
+                let _ = url.set_scheme("http");
+            }
+            url.to_string()
+        }
+        Err(_) => value.to_string(),
+    }
+}
+
+/// Rewrite the authority (host[:port]) of a provider endpoint. Used to pin
+/// the browser's authorize flow to a specific server while DNS is split
+/// between an old and a new instance of the provider.
+fn force_host(value: &str, host: &str) -> String {
+    match reqwest::Url::parse(value) {
+        Ok(mut url) => {
+            let (hostname, port) = match host.rsplit_once(':') {
+                Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) && !h.contains(':') => {
+                    (h, Some(p.to_string()))
+                }
+                _ => (host, None),
+            };
+            if url.set_host(Some(hostname)).is_ok() {
+                if let Some(port) = port {
+                    let _ = url.set_port(Some(port.parse().unwrap_or(0)));
+                }
+            }
+            url.to_string()
+        }
+        Err(_) => value.to_string(),
+    }
 }
 
 fn validate_endpoint(name: &str, value: &str) -> Result<(), OidcError> {
@@ -755,6 +884,9 @@ mod tests {
                 client_id: "silverbullet".to_string(),
                 client_secret: "secret".to_string(),
                 redirect_uri: "https://wiki.example/.auth/oidc/callback".to_string(),
+                force_http: false,
+                force_host: None,
+                disable_pkce: false,
             },
             Arc::new(Authenticator::from_secret_bytes(
                 vec![secret; 32],

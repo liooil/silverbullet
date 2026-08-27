@@ -210,12 +210,12 @@ export const zh: Record<string, string> = {
   "No subdirectories": "没有子目录",
   "No users yet.": "还没有用户。",
   "Create user": "创建用户",
-  "Users are managed in the identity provider (Authentik) — this list is read-only here.":
-    "用户由身份提供商（Authentik）管理；此处仅供查看。",
+  "Users are managed in the identity provider (GitLab) — this list is read-only here.":
+    "用户由身份提供商（GitLab）管理；此处仅供查看。",
   "User not found": "未找到用户",
   "Return to users": "返回用户列表",
-  "Full name and email are managed in the identity provider (Authentik).":
-    "姓名和电子邮箱由身份提供商（Authentik）管理。",
+  "Full name and email are managed in the identity provider (GitLab).":
+    "姓名和电子邮箱由身份提供商（GitLab）管理。",
   "New password": "新密码",
   "Set password": "设置密码",
   "API tokens": "API 令牌",

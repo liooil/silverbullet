@@ -1,13 +1,13 @@
 //! Trusted-reverse-proxy authorizer for account-managed (multi-space) mode.
 //!
-//! The Traefik/Authentik layer in front authenticates every request and
+//! An upstream proxy layer (e.g. Authentik or Traefik ForwardAuth) authenticates every request and
 //! injects the verified username in an identity header (default
-//! `X-Authentik-Username`). This authorizer trusts that header and applies
+//! an identity header (default `X-Authentik-Username`). This authorizer trusts that header and applies
 //! the space's member policy: only the configured admins
 //! (`SB_PROXY_ADMINS=name1,name2`) or the space's `members` may access a
 //! non-public space. Anonymous requests (no header) are rejected.
 //!
-//! `users.json` is not used: Authentik is the identity source of record.
+//! `users.json` is not used: the identity provider is the identity source of record.
 
 use std::collections::BTreeSet;
 
