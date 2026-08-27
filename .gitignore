@@ -36,3 +36,6 @@ AGENTS.md
 # Rust workspace build artifacts (Cargo.lock is intentionally tracked — this
 # workspace produces binaries)
 /target
+
+# Local build artifact (host-compiled release binary)
+silverbullet-server
