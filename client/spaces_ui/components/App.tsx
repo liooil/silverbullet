@@ -10,7 +10,7 @@ import {
 } from "../navigation.ts";
 import { loginUrl, safeSpacesDestination, spacesUrl } from "../routes.ts";
 import type { SpacesRoute } from "../routes.ts";
-import type { AuthState } from "../types.ts";
+import type { AuthState, VisibleSpace } from "../types.ts";
 import { Login } from "./Login.tsx";
 import { ProfileView } from "./ProfileView.tsx";
 import { SpaceEditor } from "./SpaceEditor.tsx";
@@ -32,6 +32,7 @@ const SpaceListScreen = ({ auth, onUnauthorized }: ScreenProps) => (
   <SpaceList
     admin={auth.admin}
     username={auth.username}
+    currentSub={auth.sub}
     onUnauthorized={onUnauthorized}
   />
 );
@@ -86,6 +87,9 @@ const SCREENS: Record<SpacesRoute["screen"], Screen | undefined> = {
 
 export function App() {
   const [auth, setAuth] = useState<AuthState>({ phase: "loading" });
+  // The visible list carries stable owners and lets a direct deep link to a
+  // personal space pass the client-side display gate without another fetch.
+  const [spaces, setSpaces] = useState<VisibleSpace[]>([]);
   const { route, navigate } = useSpacesRouter();
   // OIDC deployments inject `data-oidc` into the shell; without a session we
   // cannot learn the mode from the session endpoint, and it decides whether a
@@ -112,12 +116,20 @@ export function App() {
 
   useEffect(() => {
     getSession()
-      .then(({ username, admin, oidc }) => {
+      .then(async ({ username, sub, admin, oidc }) => {
         if (route.screen === "login") {
           location.replace(route.next ?? spacesUrl("/"));
           return;
         }
-        setAuth({ phase: "authed", username, admin, oidc });
+        const spaces = (await api("GET", "api/spaces")) as VisibleSpace[];
+        setSpaces(spaces);
+        setAuth({
+          phase: "authed",
+          username,
+          sub: sub ?? null,
+          admin,
+          oidc,
+        });
       })
       .catch((error: any) => {
         if (error.unauthorized) {
@@ -243,11 +255,21 @@ export function App() {
       </div>
       {(() => {
         const screen = SCREENS[route.screen];
-        // Non-admins may manage their own same-named space (per-user-space
-        // convention); everything else stays admin-only.
+        // Stable owner subjects govern current personal spaces. Keep both
+        // legacy fallbacks: old username-shaped ids and name matching when
+        // either the space or session predates stable principals.
+        const personalSpace =
+          route.screen === "space"
+            ? spaces.find((space) => space.id === route.id)
+            : undefined;
         const canManage =
           auth.admin ||
-          (route.screen === "space" && route.id === auth.username);
+          (route.screen === "space" &&
+            (route.id === auth.username ||
+              (personalSpace !== undefined &&
+                (personalSpace.owner && auth.sub !== null
+                  ? personalSpace.owner.subject === auth.sub
+                  : personalSpace.name === auth.username))));
         if (!screen || (screen.admin && !canManage)) {
           return (
             <div>

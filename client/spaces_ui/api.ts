@@ -72,6 +72,7 @@ export function getUser(name: string): Promise<UserInfo> {
 
 export function getSession(): Promise<{
   username: string;
+  sub?: string | null;
   admin: boolean;
   oidc: boolean;
 }> {

@@ -16,12 +16,15 @@ import type { VisibleSpace } from "../types.ts";
 export function SpaceList({
   admin,
   username,
+  currentSub,
   readonly = false,
   onUnauthorized,
 }: {
   admin: boolean;
-  /** Current username; used to show Edit on one's own same-named space. */
+  /** Current username; used by the legacy ownerless-space fallback. */
   username?: string;
+  /** Stable OIDC subject; absent for anonymous and legacy sessions. */
+  currentSub?: string | null;
   /** Anonymous view: no edit or create affordances at all. */
   readonly?: boolean;
   onUnauthorized: () => void;
@@ -72,7 +75,11 @@ export function SpaceList({
               {bindingLabel(space.binding)}
             </a>
             <Badge class={space.state}>{t(space.state)}</Badge>
-            {(admin || (!readonly && username === space.name)) && (
+            {(admin ||
+              (!readonly &&
+                (space.owner && currentSub != null
+                  ? space.owner.subject === currentSub
+                  : username === space.name))) && (
               <a
                 class="sb-button sb-space-edit"
                 href={spacesUrl(`/${encodeURIComponent(space.id)}`)}

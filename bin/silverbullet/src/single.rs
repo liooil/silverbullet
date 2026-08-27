@@ -41,6 +41,7 @@ fn synthesize(config: &Config, shell_env: ShellConfig) -> SpaceConfig {
 
     SpaceConfig {
         name: config.space_name.clone(),
+        owner: None,
         folder: ".".to_string(),
         binding: Binding::Prefix { prefix },
         public: false,

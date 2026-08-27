@@ -528,6 +528,7 @@ mod tests {
     fn space(binding: Binding, folder: &str) -> SpaceConfig {
         SpaceConfig {
             name: "S".into(),
+            owner: None,
             folder: folder.into(),
             binding,
             public: false,
@@ -745,6 +746,7 @@ mod tests {
     ) -> SpaceConfig {
         SpaceConfig {
             name: "S".into(),
+            owner: None,
             folder: folder.into(),
             binding,
             public,

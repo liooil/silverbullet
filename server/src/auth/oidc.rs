@@ -258,11 +258,12 @@ impl OidcClient {
         let id_token = self
             .exchange_code(code, &state.code_verifier, discovery)
             .await?;
-        let username = self
+        let (username, sub) = self
             .verify_id_token(&id_token, &state.nonce, discovery)
             .await?;
         Ok(OidcCallback {
             username,
+            sub,
             return_to: state.return_to,
             id_token,
         })
@@ -321,7 +322,7 @@ impl OidcClient {
         id_token: &str,
         expected_nonce: &str,
         discovery: &DiscoveryDocument,
-    ) -> Result<String, OidcError> {
+    ) -> Result<(String, String), OidcError> {
         let header = decode_header(id_token)?;
         if !supported_signature_algorithm(header.alg) {
             return Err(OidcError::InvalidResponse(
@@ -358,17 +359,25 @@ impl OidcClient {
                 "ID-token authorized party mismatch",
             ));
         }
-        username_from_claims(&claims)
+        identity_from_claims(claims)
     }
 
     /// Mint the ordinary host-wide SilverBullet session used by
     /// `JwtAuthorizer` after OIDC authentication succeeds. The provider's raw
     /// ID token rides along in the session claims so a later RP-initiated
     /// logout can present it as `id_token_hint`.
-    pub fn issue_session(&self, username: &str, id_token: &str) -> Result<(String, u64), OidcError> {
-        let jwt = self
-            .authenticator
-            .issue_jwt_with_id_token(username, id_token, SESSION_EXPIRY_SECS)?;
+    pub fn issue_session(
+        &self,
+        username: &str,
+        sub: &str,
+        id_token: &str,
+    ) -> Result<(String, u64), OidcError> {
+        let jwt = self.authenticator.issue_jwt_with_id_token(
+            username,
+            sub,
+            id_token,
+            SESSION_EXPIRY_SECS,
+        )?;
         Ok((jwt, SESSION_EXPIRY_SECS))
     }
 
@@ -420,6 +429,9 @@ impl OidcClient {
 
 pub struct OidcCallback {
     pub username: String,
+    /// Stable OIDC subject used for ownership checks. Unlike `username`, this
+    /// is not expected to change when the identity is renamed at the IdP.
+    pub sub: String,
     pub return_to: String,
     /// The raw provider ID token, kept so logout can present it as
     /// `id_token_hint` at the provider's end-session endpoint.
@@ -480,6 +492,11 @@ fn username_from_claims(claims: &IdTokenClaims) -> Result<String, OidcError> {
         ));
     }
     Ok(candidate.to_string())
+}
+
+fn identity_from_claims(claims: IdTokenClaims) -> Result<(String, String), OidcError> {
+    let username = username_from_claims(&claims)?;
+    Ok((username, claims.sub))
 }
 
 fn canonical_issuer(issuer: &str) -> &str {
@@ -678,13 +695,14 @@ pub async fn handle_callback(
             return (StatusCode::UNAUTHORIZED, "OIDC callback rejected").into_response();
         }
     };
-    let (jwt, max_age) = match oidc.issue_session(&callback.username, &callback.id_token) {
-        Ok(session) => session,
-        Err(error) => {
-            tracing::error!("failed to mint OIDC session: {error}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
+    let (jwt, max_age) =
+        match oidc.issue_session(&callback.username, &callback.sub, &callback.id_token) {
+            Ok(session) => session,
+            Err(error) => {
+                tracing::error!("failed to mint OIDC session: {error}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        };
 
     let options = CookieOptions {
         path: "/".to_string(),
@@ -861,6 +879,21 @@ mod tests {
             "subject-1"
         );
         assert!(username_from_claims(&claims(None, "")).is_err());
+    }
+
+    #[test]
+    fn verified_identity_keeps_username_and_stable_subject_separate() {
+        let claims = IdTokenClaims {
+            sub: "stable-subject-1".to_string(),
+            preferred_username: Some("renamed-user".to_string()),
+            aud: IdTokenAudience::One("silverbullet".to_string()),
+            azp: None,
+            nonce: Some("nonce".to_string()),
+        };
+        assert_eq!(
+            identity_from_claims(claims).unwrap(),
+            ("renamed-user".to_string(), "stable-subject-1".to_string())
+        );
     }
 
     #[test]

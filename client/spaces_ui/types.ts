@@ -9,8 +9,15 @@ export type FieldError = {
   message: string;
 };
 
+export type Principal = {
+  provider: string;
+  subject: string;
+  username?: string;
+};
+
 export type SpaceInfo = {
   name: string;
+  owner?: Principal | null;
   folder: string;
   binding: Binding;
   // Access control: `public` spaces need no login at all; `members` lists
@@ -49,6 +56,7 @@ export interface ProfileInfo {
 export type VisibleSpace = {
   id: string;
   name: string;
+  owner?: Principal | null;
   binding: Binding;
   state: "running" | "errored";
 };
@@ -60,6 +68,8 @@ export type AuthState =
   | {
       phase: "authed";
       username: string;
+      /** Stable OIDC subject; null for legacy and non-OIDC sessions. */
+      sub: string | null;
       admin: boolean;
       /** Identities come from an external IdP (OIDC), not local accounts. */
       oidc: boolean;

@@ -10,6 +10,11 @@ use sha2::{Digest, Sha256};
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
     pub username: String,
+    /// Stable provider identity. Present for newly-issued OIDC sessions;
+    /// absent for local/trusted-header sessions and OIDC sessions minted by
+    /// older server versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credential_version: Option<String>,
     /// The provider's raw ID token, embedded at OIDC-login time so RP-initiated
@@ -99,12 +104,14 @@ impl Authenticator {
     pub fn issue_jwt_with_id_token(
         &self,
         username: &str,
+        sub: &str,
         id_token: &str,
         expiry_secs: u64,
     ) -> Result<String, jsonwebtoken::errors::Error> {
         let exp = now_secs().saturating_add(expiry_secs) as usize;
         let claims = Claims {
             username: username.to_string(),
+            sub: Some(sub.to_string()),
             credential_version: None,
             id_token: Some(id_token.to_string()),
             exp,
@@ -136,6 +143,7 @@ impl Authenticator {
     ) -> Result<String, jsonwebtoken::errors::Error> {
         let claims = Claims {
             username: username.to_string(),
+            sub: None,
             credential_version,
             id_token: None,
             exp,
@@ -330,6 +338,20 @@ mod tests {
         let token = a.issue_jwt("alice", 3600).unwrap();
         let claims = a.verify_jwt(&token).unwrap();
         assert_eq!(claims.username, "alice");
+        assert!(claims.sub.is_none());
+        assert!(claims.credential_version.is_none());
+    }
+
+    #[test]
+    fn oidc_token_round_trips_stable_subject() {
+        let a = fresh();
+        let token = a
+            .issue_jwt_with_id_token("renamed-user", "stable-subject-1", "id-token", 3600)
+            .unwrap();
+        let claims = a.verify_jwt(&token).unwrap();
+        assert_eq!(claims.username, "renamed-user");
+        assert_eq!(claims.sub.as_deref(), Some("stable-subject-1"));
+        assert_eq!(claims.id_token.as_deref(), Some("id-token"));
         assert!(claims.credential_version.is_none());
     }
 

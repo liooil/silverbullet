@@ -74,12 +74,27 @@ fn default_description() -> String {
     "Powerful and programmable note taking app".into()
 }
 
+/// A stable identity used for access-control grants. `username` is retained
+/// only as a display hint; authorization uses `subject`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Principal {
+    pub provider: String,
+    pub subject: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+}
+
 /// A single space's full configuration — parity with the single-space `SB_*`
 /// env surface.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpaceConfig {
+    #[serde(default)]
     pub name: String,
+    /// Stable owner of a personal space. Absent on legacy and admin-created
+    /// spaces; see [`Self::owned_by`] for the compatibility rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<Principal>,
     /// Relative paths resolve against the server root. Empty = default
     /// (`spaces/<id>` under the root), filled in on create.
     #[serde(default)]
@@ -113,6 +128,18 @@ pub struct SpaceConfig {
     /// Fields written by newer versions, preserved verbatim.
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+impl SpaceConfig {
+    /// Whether `username`/`principal` identifies this personal space's owner.
+    /// A complete owner/principal pair uses the stable subject. If either side
+    /// predates stable principals, preserve the legacy name/username rule.
+    pub(crate) fn owned_by(&self, username: &str, principal: Option<&Principal>) -> bool {
+        match (self.owner.as_ref(), principal) {
+            (Some(owner), Some(principal)) => owner.subject == principal.subject,
+            _ => self.name == username,
+        }
+    }
 }
 
 /// The whole `spaces.json`: GUID -> config.
@@ -204,6 +231,7 @@ mod tests {
         assert_eq!(a.extra["futureField"]["nested"], 1);
 
         let b = &c.spaces["id-b"];
+        assert!(b.owner.is_none(), "legacy configs default to no owner");
         assert!(matches!(&b.binding, Binding::Prefix { prefix } if prefix == "/b"));
         assert!(!b.public);
         assert!(b.members.is_empty());
@@ -300,6 +328,29 @@ mod tests {
         assert!(s.members.contains_key("zef"));
         let out = c.to_json_string().unwrap();
         assert!(out.contains("members"), "{out}");
+    }
+
+    #[test]
+    fn principal_owner_round_trips_without_changing_legacy_output() {
+        let mut c = MultiConfig::from_json(sample_json()).unwrap();
+        c.spaces.get_mut("id-a").unwrap().owner = Some(Principal {
+            provider: "oidc".to_string(),
+            subject: "stable-subject-1".to_string(),
+            username: Some("alice".to_string()),
+        });
+        let out = c.to_json_string().unwrap();
+        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert!(json["id-b"].get("owner").is_none(), "{out}");
+        let again = MultiConfig::from_json(&out).unwrap();
+        assert_eq!(
+            again.spaces["id-a"].owner.as_ref().unwrap(),
+            &Principal {
+                provider: "oidc".to_string(),
+                subject: "stable-subject-1".to_string(),
+                username: Some("alice".to_string()),
+            }
+        );
+        assert!(again.spaces["id-b"].owner.is_none());
     }
 
     #[test]

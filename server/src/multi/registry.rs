@@ -88,6 +88,7 @@ mod tests {
             id: id.into(),
             config: SpaceConfig {
                 name: id.into(),
+                owner: None,
                 folder: String::new(),
                 binding,
                 public: true,

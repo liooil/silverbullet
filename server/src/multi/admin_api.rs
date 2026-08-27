@@ -15,9 +15,9 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::auth::{Authenticator, AuthContext, JwtAuthorizer, RequestAuthorizer};
+use crate::auth::{AuthContext, Authenticator, JwtAuthorizer, RequestAuthorizer};
 use crate::multi::access::UserTokenAuthorizer;
-use crate::multi::config::SpaceConfig;
+use crate::multi::config::{Principal, SpaceConfig};
 use crate::multi::manager::{ApiError, MultiManager};
 use crate::multi::users::{Profile, UserStore};
 use crate::router::run_blocking;
@@ -36,8 +36,8 @@ pub struct AdminState {
     /// directory client is configured, user listing is served from it.
     pub oidc_enabled: bool,
     pub directory: Option<Arc<crate::auth::oidc_directory::OidcDirectory>>,
-    /// Retained so the admin gate can resolve the session username when
-    /// deciding whether a non-admin may manage their own same-named space.
+    /// Retained so the admin gate can resolve the session principal when
+    /// deciding whether a non-admin may manage their personal space.
     pub authenticator: Arc<Authenticator>,
 }
 
@@ -159,25 +159,40 @@ impl AdminState {
     }
 }
 
-/// Resolve the OIDC session username from the request's host-wide cookie.
-fn session_username(state: &AdminState, headers: &HeaderMap) -> Option<String> {
+fn session_claims(
+    state: &AdminState,
+    headers: &HeaderMap,
+) -> Option<crate::auth::authenticator::Claims> {
     if !state.oidc_enabled {
         return None;
     }
     let name = crate::auth::auth_cookie_name(&crate::auth::request_host(headers));
     let token = crate::auth::cookie_value(headers, &name)?;
     let claims = state.authenticator.verify_jwt(&token).ok()?;
-    claims
-        .credential_version
-        .is_none()
-        .then_some(claims.username)
+    claims.credential_version.is_none().then_some(claims)
 }
 
-/// Whether a logged-in (non-admin) caller may manage a space: their own
-/// same-named space (`config.name == username`), or creating one (POST
-/// `/spaces`, validated in `handle_create`). Everything else stays
-/// admin-only. Space ids are UUIDs, so the name is looked up from the live
-/// manager state rather than compared with the path.
+/// Resolve the OIDC session username from the request's host-wide cookie.
+fn session_username(state: &AdminState, headers: &HeaderMap) -> Option<String> {
+    session_claims(state, headers).map(|claims| claims.username)
+}
+
+/// Resolve a stable OIDC principal from a newly-issued session. Old sessions
+/// have no `sub` and intentionally return `None`, activating the legacy name
+/// fallback in the ownership check.
+fn session_principal(state: &AdminState, headers: &HeaderMap) -> Option<Principal> {
+    let claims = session_claims(state, headers)?;
+    Some(Principal {
+        provider: "oidc".to_string(),
+        subject: claims.sub?,
+        username: Some(claims.username),
+    })
+}
+
+/// Whether a logged-in (non-admin) caller may manage a personal space. Stable
+/// owner/session subjects are authoritative; an old session or ownerless space
+/// falls back to the historical name/username match. Creating is always
+/// admitted here and constrained in `handle_create`.
 fn own_space_allowed(state: &AdminState, ctx: &AuthContext) -> bool {
     if !state.oidc_enabled {
         return false;
@@ -185,6 +200,7 @@ fn own_space_allowed(state: &AdminState, ctx: &AuthContext) -> bool {
     let Some(username) = session_username(state, ctx.headers) else {
         return false;
     };
+    let principal = session_principal(state, ctx.headers);
     if ctx.method == axum::http::Method::POST && ctx.path == "/spaces" {
         return true;
     }
@@ -197,14 +213,7 @@ fn own_space_allowed(state: &AdminState, ctx: &AuthContext) -> bool {
     };
     state
         .manager
-        .get(id)
-        .and_then(|space| {
-            space
-                .get("name")
-                .and_then(|name| name.as_str())
-                .map(String::from)
-        })
-        .is_some_and(|name| name == username)
+        .space_owned_by(id, &username, principal.as_ref())
 }
 
 /// Gates every admin API route, distinguishing the two failure modes the
@@ -321,23 +330,33 @@ async fn handle_create(
     headers: HeaderMap,
     Json(body): Json<CreateBody>,
 ) -> Response {
-    let CreateBody { seed_index, mut config } = body;
-    // Non-admins may only create their own same-named space, forced private
-    // with themselves as the only member — the per-user-space convention.
+    let CreateBody {
+        seed_index,
+        mut config,
+    } = body;
+    // Ownership is assigned by the server, never accepted from the request.
+    // Admin-created spaces deliberately have no personal owner.
+    config.owner = None;
+    // Non-admins create a private personal space with themselves as the sole
+    // username-keyed member. A stable-sub session may choose any display name;
+    // an old session keeps the legacy same-name restriction because it has no
+    // stable identity to grant yet.
     if let Some(username) = session_username(&state, &headers) {
         if !crate::auth::proxy_is_admin(&username) {
-            if config.name != username {
+            let principal = session_principal(&state, &headers);
+            if config.name.trim().is_empty() {
+                config.name = username.clone();
+            }
+            if principal.is_none() && config.name != username {
                 return (
                     StatusCode::FORBIDDEN,
-                    "non-admin users can only create a space named after themselves",
+                    "legacy sessions can only create a space named after themselves",
                 )
                     .into_response();
             }
+            config.owner = principal;
             config.public = false;
-            config.members = std::collections::BTreeMap::from([(
-                username,
-                Default::default(),
-            )]);
+            config.members = std::collections::BTreeMap::from([(username, Default::default())]);
         }
     }
     let manager = state.manager.clone();
@@ -394,8 +413,25 @@ async fn handle_patch(
     // re-narrow) who may reach the space.
     if let Some(username) = session_username(&state, &headers) {
         if !crate::auth::proxy_is_admin(&username) {
-            for field in ["public", "members", "readOnly", "binding"] {
+            for field in ["owner", "public", "members", "readOnly", "binding"] {
                 body.remove(field);
+            }
+            // Re-saving an ownerless legacy personal space with a current
+            // OIDC session upgrades it in place. In particular, a rename in
+            // this same PATCH must not make the owner fail the next request's
+            // legacy name check. The owner value comes only from the verified
+            // session; a request-supplied value was removed above.
+            if state
+                .manager
+                .get(&id)
+                .is_some_and(|space| space.get("owner").is_none())
+            {
+                if let Some(principal) = session_principal(&state, &headers) {
+                    body.insert(
+                        "owner".to_string(),
+                        serde_json::to_value(principal).expect("Principal must serialize"),
+                    );
+                }
             }
         }
     }
@@ -897,6 +933,67 @@ mod tests {
         (router, manager, users)
     }
 
+    fn oidc_admin_router(
+        dir: &tempfile::TempDir,
+        known_users: &[&str],
+    ) -> (axum::Router, Arc<MultiManager>, Arc<Authenticator>) {
+        let users = UserStore::create_empty(dir.path()).unwrap();
+        let authenticator = test_authenticator();
+        let manager = MultiManager::boot(
+            dir.path().to_path_buf(),
+            deps(dir.path(), users.clone(), authenticator.clone()),
+            known_users
+                .iter()
+                .map(|username| username.to_string())
+                .collect(),
+        )
+        .unwrap();
+        // Construct OIDC-mode gates directly instead of mutating process-wide
+        // environment variables in parallel tests. No test identity is an
+        // administrator; every accepted request exercises the owner gate.
+        let authorizer: Arc<dyn RequestAuthorizer> = Arc::new(JwtAuthorizer::with_filter(
+            authenticator.clone(),
+            String::new(),
+            String::new(),
+            Box::new(|_| false),
+        ));
+        let account_authorizer: Arc<dyn RequestAuthorizer> = Arc::new(JwtAuthorizer::with_filter(
+            authenticator.clone(),
+            String::new(),
+            String::new(),
+            Box::new(|claims| claims.credential_version.is_none()),
+        ));
+        let state = Arc::new(AdminState {
+            manager: manager.clone(),
+            authorizer,
+            account_authorizer,
+            users,
+            runtime_availability: crate::runtime::RuntimeAvailability::Available,
+            oidc_enabled: true,
+            directory: None,
+            authenticator: authenticator.clone(),
+        });
+        let router = axum::Router::new().nest("/api", build_admin_api_router(state));
+        (router, manager, authenticator)
+    }
+
+    fn oidc_session_cookie(
+        authenticator: &Authenticator,
+        username: &str,
+        sub: Option<&str>,
+    ) -> String {
+        let jwt = match sub {
+            Some(sub) => authenticator
+                .issue_jwt_with_id_token(username, sub, "test-id-token", 3600)
+                .unwrap(),
+            None => authenticator.issue_jwt(username, 3600).unwrap(),
+        };
+        format!(
+            "{}={jwt}",
+            crate::auth::scoped_auth_cookie_name("localhost", "")
+        )
+    }
+
     /// The API no longer mints sessions — `/.spaces/api/login` does (see
     /// `space_index`). `test_authenticator()` is deterministic, so forge the
     /// very cookie that surface would have set. Reading `credential_version`
@@ -977,6 +1074,7 @@ mod tests {
         // A private proxy-auth space likewise needs no local session verifier.
         let cfg = SpaceConfig {
             name: "Root".into(),
+            owner: None,
             folder: dir.path().to_str().unwrap().to_string(),
             binding: Binding::Prefix { prefix: "/".into() },
             public: false,
@@ -1157,7 +1255,7 @@ mod tests {
         let id = create_space(
             &router,
             &cookie,
-            r#"{"name":"Work","binding":{"prefix":"/work"}}"#,
+            r#"{"name":"Work","owner":{"provider":"oidc","subject":"forged"},"binding":{"prefix":"/work"}}"#,
         )
         .await;
 
@@ -1165,8 +1263,138 @@ mod tests {
         assert_eq!(resp.status(), StatusCode::OK);
         let v = body_json(resp).await;
         assert_eq!(v["name"], "Work");
+        assert!(
+            v.get("owner").is_none(),
+            "admin-created spaces must not accept a forged personal owner: {v}"
+        );
         // The live derived status is present, exactly as in the list view.
         assert!(v.get("status").is_some(), "{v}");
+    }
+
+    #[tokio::test]
+    async fn oidc_owner_subject_controls_create_and_patch() {
+        let dir = tempfile::tempdir().unwrap();
+        let username = "principal-owner-user";
+        let (router, manager, authenticator) = oidc_admin_router(&dir, &[username]);
+        let owner_cookie = oidc_session_cookie(&authenticator, username, Some("stable-subject-1"));
+
+        // A current OIDC session may choose a display name unrelated to its
+        // username; the server assigns the stable owner and access fields.
+        let id = create_space(
+            &router,
+            &owner_cookie,
+            r#"{"name":"My renamed notes","binding":{"prefix":"/personal"},"public":true,"members":{"outsider":{}}}"#,
+        )
+        .await;
+        let created = manager.get(&id).unwrap();
+        assert_eq!(created["owner"]["provider"], "oidc");
+        assert_eq!(created["owner"]["subject"], "stable-subject-1");
+        assert_eq!(created["owner"]["username"], username);
+        assert_eq!(created["public"], false);
+        let members = created["members"].as_object().unwrap();
+        assert_eq!(members.len(), 1);
+        assert!(members.contains_key(username));
+
+        let defaulted_id = create_space(
+            &router,
+            &owner_cookie,
+            r#"{"binding":{"prefix":"/personal-default-name"}}"#,
+        )
+        .await;
+        let defaulted = manager.get(&defaulted_id).unwrap();
+        assert_eq!(defaulted["name"], username);
+        assert_eq!(defaulted["owner"]["subject"], "stable-subject-1");
+
+        // Owner may rename, but access-control fields (including owner) are
+        // immutable through the non-admin PATCH surface.
+        let response = authed(
+            &router,
+            "PATCH",
+            &format!("/api/spaces/{id}"),
+            r#"{"name":"Notes after rename","public":true,"owner":{"provider":"oidc","subject":"attacker"}}"#,
+            &owner_cookie,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let patched = manager.get(&id).unwrap();
+        assert_eq!(patched["name"], "Notes after rename");
+        assert_eq!(patched["public"], false);
+        assert_eq!(patched["owner"]["subject"], "stable-subject-1");
+
+        // The same display username with a different stable subject is not
+        // the owner and receives 403 before the handler runs.
+        let outsider_cookie = oidc_session_cookie(&authenticator, username, Some("other-subject"));
+        let response = authed(
+            &router,
+            "PATCH",
+            &format!("/api/spaces/{id}"),
+            r#"{"description":"forbidden"}"#,
+            &outsider_cookie,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn oidc_management_keeps_ownerless_space_and_subless_session_fallbacks() {
+        let dir = tempfile::tempdir().unwrap();
+        let username = "legacy-principal-user";
+        let (router, manager, authenticator) = oidc_admin_router(&dir, &[]);
+
+        let ownerless: SpaceConfig = serde_json::from_value(serde_json::json!({
+            "name": username,
+            "binding": { "prefix": "/legacy-space" },
+            "public": false,
+        }))
+        .unwrap();
+        let ownerless_id = manager.create(ownerless, true).unwrap();
+        let current_cookie = oidc_session_cookie(&authenticator, username, Some("current-subject"));
+        let response = authed(
+            &router,
+            "PATCH",
+            &format!("/api/spaces/{ownerless_id}"),
+            r#"{"name":"Legacy space after rename"}"#,
+            &current_cookie,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let upgraded = manager.get(&ownerless_id).unwrap();
+        assert_eq!(upgraded["name"], "Legacy space after rename");
+        assert_eq!(upgraded["owner"]["subject"], "current-subject");
+        // The stable owner now admits another PATCH even though name no longer
+        // matches the session username.
+        let response = authed(
+            &router,
+            "PATCH",
+            &format!("/api/spaces/{ownerless_id}"),
+            r#"{"description":"stable after migration"}"#,
+            &current_cookie,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let owned: SpaceConfig = serde_json::from_value(serde_json::json!({
+            "name": username,
+            "owner": {
+                "provider": "oidc",
+                "subject": "current-subject",
+                "username": username,
+            },
+            "binding": { "prefix": "/legacy-session" },
+            "public": false,
+        }))
+        .unwrap();
+        let owned_id = manager.create(owned, true).unwrap();
+        let legacy_cookie = oidc_session_cookie(&authenticator, username, None);
+        let response = authed(
+            &router,
+            "PATCH",
+            &format!("/api/spaces/{owned_id}"),
+            r#"{"description":"session fallback"}"#,
+            &legacy_cookie,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]

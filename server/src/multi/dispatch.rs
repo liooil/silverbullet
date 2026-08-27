@@ -169,6 +169,7 @@ mod tests {
     fn payload(name: &str, binding: Binding) -> SpaceConfig {
         SpaceConfig {
             name: name.into(),
+            owner: None,
             folder: String::new(),
             binding,
             public: false,

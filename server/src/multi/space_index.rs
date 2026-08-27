@@ -21,6 +21,7 @@ use crate::auth::{
     CookieOptions, LoginManager,
 };
 use crate::multi::access::{AnyUserAuth, SessionPolicy};
+use crate::multi::config::Principal;
 use crate::multi::manager::MultiManager;
 use crate::multi::users::{Profile, UserStore};
 use crate::router::run_blocking;
@@ -152,7 +153,10 @@ async fn handle_logout(headers: HeaderMap) -> Response {
     response
 }
 
-fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<String> {
+fn current_identity(
+    state: &SpaceIndexState,
+    headers: &HeaderMap,
+) -> Option<(String, Option<Principal>)> {
     if state.oidc_enabled {
         // OIDC authenticates externally, then mints a normal host-wide SB
         // session. Versionless claims identify that flow; password sessions
@@ -160,10 +164,15 @@ fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<Stri
         let name = scoped_auth_cookie_name(&request_host(headers), "");
         let token = cookie_value(headers, &name)?;
         let claims = state.authenticator.verify_jwt(&token).ok()?;
-        return claims
-            .credential_version
-            .is_none()
-            .then_some(claims.username);
+        if claims.credential_version.is_some() {
+            return None;
+        }
+        let principal = claims.sub.map(|subject| Principal {
+            provider: "oidc".to_string(),
+            subject,
+            username: Some(claims.username.clone()),
+        });
+        return Some((claims.username, principal));
     }
     if state.proxy_auth_enabled {
         // Proxy-auth mode: Authentik (via the Traefik layer) is the identity
@@ -174,7 +183,7 @@ fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<Stri
             query: None,
             headers,
         };
-        return crate::auth::proxy_identity(&ctx);
+        return crate::auth::proxy_identity(&ctx).map(|username| (username, None));
     }
     let name = scoped_auth_cookie_name(&request_host(headers), "");
     let token = cookie_value(headers, &name)?;
@@ -182,7 +191,11 @@ fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<Stri
     state
         .users
         .session_is_current(&claims.username, claims.credential_version.as_deref())
-        .then_some(claims.username)
+        .then_some((claims.username, None))
+}
+
+fn current_username(state: &SpaceIndexState, headers: &HeaderMap) -> Option<String> {
+    current_identity(state, headers).map(|(username, _)| username)
 }
 
 fn current_user_is_admin(state: &SpaceIndexState, username: &str) -> bool {
@@ -197,11 +210,18 @@ fn current_user_is_admin(state: &SpaceIndexState, username: &str) -> bool {
 /// whether to render the Users tab and edit affordances; that is a display
 /// hint only, since every admin route is gated server-side regardless.
 async fn handle_session(State(state): State<Arc<SpaceIndexState>>, headers: HeaderMap) -> Response {
-    let Some(username) = current_username(&state, &headers) else {
+    let Some((username, principal)) = current_identity(&state, &headers) else {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     };
     let admin = current_user_is_admin(&state, &username);
-    Json(json!({ "username": username, "admin": admin, "oidc": state.oidc_enabled })).into_response()
+    let sub = principal.map(|principal| principal.subject);
+    Json(json!({
+        "username": username,
+        "sub": sub,
+        "admin": admin,
+        "oidc": state.oidc_enabled,
+    }))
+    .into_response()
 }
 
 #[derive(Deserialize)]
@@ -261,12 +281,15 @@ fn profile_error(message: String) -> Response {
 }
 
 async fn handle_list(State(state): State<Arc<SpaceIndexState>>, headers: HeaderMap) -> Response {
-    let username = current_username(&state, &headers);
+    let identity = current_identity(&state, &headers);
+    let username = identity.as_ref().map(|(username, _)| username.as_str());
+    let principal = identity
+        .as_ref()
+        .and_then(|(_, principal)| principal.as_ref());
     let admin = username
-        .as_deref()
         .map(|user| current_user_is_admin(&state, user))
         .unwrap_or(false);
-    Json(state.manager.list_accessible(username.as_deref(), admin)).into_response()
+    Json(state.manager.list_accessible(username, principal, admin)).into_response()
 }
 
 async fn handle_shell(
@@ -372,6 +395,7 @@ mod tests {
     fn config(name: &str, prefix: &str, public: bool, members: &[&str]) -> SpaceConfig {
         SpaceConfig {
             name: name.into(),
+            owner: None,
             folder: String::new(),
             binding: Binding::Prefix {
                 prefix: prefix.into(),
@@ -400,6 +424,14 @@ mod tests {
     }
 
     fn setup_with(session: SessionPolicy) -> (tempfile::TempDir, Router) {
+        let (dir, router, _) = setup_with_mode(session, false);
+        (dir, router)
+    }
+
+    fn setup_with_mode(
+        session: SessionPolicy,
+        oidc_enabled: bool,
+    ) -> (tempfile::TempDir, Router, Arc<Authenticator>) {
         let dir = tempfile::tempdir().unwrap();
         let users = UserStore::create_empty(dir.path()).unwrap();
         users
@@ -456,19 +488,24 @@ mod tests {
             authenticator.clone(),
             crate::runtime::RuntimeAvailability::Available,
         ));
-        let state = Arc::new(SpaceIndexState::new(
+        let mut state = SpaceIndexState::new(
             manager,
             users,
-            authenticator,
+            authenticator.clone(),
             session,
             Box::new(bundle),
-        ));
+        );
+        // Keep tests deterministic without mutating process-wide auth env.
+        state.oidc_enabled = oidc_enabled;
+        state.proxy_auth_enabled = false;
+        let state = Arc::new(state);
         (
             dir,
             build_spaces_router(
                 state,
                 crate::multi::admin_api::build_admin_api_router(admin_state),
             ),
+            authenticator,
         )
     }
 
@@ -579,7 +616,7 @@ mod tests {
             // to `VisibleSpace` without being one of the ones named here.
             let mut keys: Vec<&str> = obj.keys().map(|k| k.as_str()).collect();
             keys.sort();
-            assert_eq!(keys, vec!["binding", "id", "name", "state"]);
+            assert_eq!(keys, vec!["binding", "id", "name", "owner", "state"]);
         }
     }
 
@@ -599,7 +636,51 @@ mod tests {
         .await;
         let body = json_body(response).await;
         assert_eq!(body["username"], "admin");
+        assert!(body["sub"].is_null());
         assert_eq!(body["admin"], true);
+    }
+
+    #[tokio::test]
+    async fn oidc_session_reports_stable_subject_and_legacy_session_reports_null() {
+        let (_dir, router, authenticator) = setup_with_mode(SessionPolicy::default(), true);
+        let cookie_name = crate::auth::scoped_auth_cookie_name("localhost", "");
+
+        let jwt = authenticator
+            .issue_jwt_with_id_token("renamed-user", "stable-subject-1", "test-id-token", 3600)
+            .unwrap();
+        let body = json_body(
+            send(
+                &router,
+                Request::builder()
+                    .uri("/api/session")
+                    .header("host", "localhost")
+                    .header("Cookie", format!("{cookie_name}={jwt}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(body["username"], "renamed-user");
+        assert_eq!(body["sub"], "stable-subject-1");
+        assert_eq!(body["oidc"], true);
+
+        let legacy_jwt = authenticator.issue_jwt("legacy-user", 3600).unwrap();
+        let body = json_body(
+            send(
+                &router,
+                Request::builder()
+                    .uri("/api/session")
+                    .header("host", "localhost")
+                    .header("Cookie", format!("{cookie_name}={legacy_jwt}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(body["username"], "legacy-user");
+        assert!(body["sub"].is_null());
     }
 
     #[tokio::test]

@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use crate::multi::config::{Binding, MultiConfig, SpaceConfig};
+use crate::multi::config::{Binding, MultiConfig, Principal, SpaceConfig};
 use crate::multi::instance::{
     build_instance, resolve_folder, seed_index, InstanceDeps, InstanceStatus, SpaceInstance,
 };
@@ -31,6 +31,7 @@ pub enum ApiError {
 pub struct VisibleSpace {
     pub id: String,
     pub name: String,
+    pub owner: Option<Principal>,
     pub binding: Binding,
     pub state: SpaceState,
 }
@@ -290,13 +291,19 @@ impl MultiManager {
 
     /// User-facing space list. Administrators can reach every space; ordinary
     /// accounts see public spaces, spaces that explicitly list them as a
-    /// member, and their own same-named space (`config.name == username`,
-    /// the per-user-space convention); anonymous callers see public spaces
-    /// only. Computed from the live config on every request so access changes
-    /// take effect immediately.
+    /// member, and their personal space. Personal ownership uses the stable
+    /// principal subject when both the session and space carry one; otherwise
+    /// it falls back to the legacy name/username convention. Anonymous callers
+    /// see public spaces only. Computed from the live config on every request
+    /// so access changes take effect immediately.
     ///
     /// Returns `VisibleSpace`, not the stored config — see that type.
-    pub fn list_accessible(&self, username: Option<&str>, admin: bool) -> Vec<VisibleSpace> {
+    pub fn list_accessible(
+        &self,
+        username: Option<&str>,
+        principal: Option<&Principal>,
+        admin: bool,
+    ) -> Vec<VisibleSpace> {
         let inner = self.state.lock().unwrap();
         let mut out: Vec<VisibleSpace> = inner
             .instances
@@ -307,13 +314,14 @@ impl MultiManager {
                     || username
                         .map(|user| {
                             inst.config.members.contains_key(user)
-                                || inst.config.name == user
+                                || inst.config.owned_by(user, principal)
                         })
                         .unwrap_or(false)
             })
             .map(|(id, inst)| VisibleSpace {
                 id: id.clone(),
                 name: inst.config.name.clone(),
+                owner: inst.config.owner.clone(),
                 binding: inst.config.binding.clone(),
                 state: match inst.status {
                     InstanceStatus::Errored(_) => SpaceState::Errored,
@@ -323,6 +331,17 @@ impl MultiManager {
             .collect();
         out.sort_by(|a, b| a.name.cmp(&b.name));
         out
+    }
+
+    /// Check a personal-space ownership grant against the live configuration.
+    /// Kept beside `list_accessible` so management and listing share the same
+    /// stable-subject/legacy-name rule.
+    pub fn space_owned_by(&self, id: &str, username: &str, principal: Option<&Principal>) -> bool {
+        let inner = self.state.lock().unwrap();
+        inner
+            .instances
+            .get(id)
+            .is_some_and(|inst| inst.config.owned_by(username, principal))
     }
 
     /// JSON view for GET /spaces/{id}; `None` when there is no such space.
@@ -426,6 +445,7 @@ mod tests {
     fn payload(name: &str, binding: Binding) -> SpaceConfig {
         SpaceConfig {
             name: name.into(),
+            owner: None,
             folder: String::new(),
             binding,
             public: true,
@@ -846,14 +866,14 @@ mod tests {
         cfg.members.insert("bob".into(), Default::default());
         m.create(cfg, true).unwrap();
 
-        let visible = m.list_accessible(Some("bob"), false);
+        let visible = m.list_accessible(Some("bob"), None, false);
         assert_eq!(visible.len(), 1);
         let json = serde_json::to_value(&visible[0]).unwrap();
         let obj = json.as_object().unwrap();
         // The allowlist: exactly these keys, nothing else.
         let mut keys: Vec<&str> = obj.keys().map(|k| k.as_str()).collect();
         keys.sort();
-        assert_eq!(keys, vec!["binding", "id", "name", "state"]);
+        assert_eq!(keys, vec!["binding", "id", "name", "owner", "state"]);
         // Named explicitly so a regression names the leaked field.
         for leaked in ["folder", "members", "shell", "runtimeApi", "logPush"] {
             assert!(!obj.contains_key(leaked), "leaked `{leaked}`");
@@ -907,15 +927,82 @@ mod tests {
             n.sort();
             n
         };
-        assert_eq!(names(m.list_accessible(Some("bob"), false)), ["Bobs", "Public"]);
         assert_eq!(
-            names(m.list_accessible(Some("carol"), false)),
+            names(m.list_accessible(Some("bob"), None, false)),
+            ["Bobs", "Public"]
+        );
+        assert_eq!(
+            names(m.list_accessible(Some("carol"), None, false)),
             ["Carols", "Public"]
         );
         assert_eq!(
-            names(m.list_accessible(Some("admin"), true)),
+            names(m.list_accessible(Some("admin"), None, true)),
             ["Bobs", "Carols", "Public"]
         );
+    }
+
+    #[test]
+    fn list_accessible_uses_stable_owner_with_both_legacy_fallbacks() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = boot_with_users(dir.path(), &[]);
+
+        let mut owned = payload(
+            "Renamed personal space",
+            Binding::Prefix {
+                prefix: "/owned".into(),
+            },
+        );
+        owned.public = false;
+        owned.owner = Some(Principal {
+            provider: "oidc".to_string(),
+            subject: "stable-subject-1".to_string(),
+            username: Some("old-name".to_string()),
+        });
+        let owned_id = m.create(owned, true).unwrap();
+
+        let mut legacy = payload(
+            "legacy-user",
+            Binding::Prefix {
+                prefix: "/legacy".into(),
+            },
+        );
+        legacy.public = false;
+        let legacy_id = m.create(legacy, true).unwrap();
+
+        let matching = Principal {
+            provider: "oidc".to_string(),
+            subject: "stable-subject-1".to_string(),
+            username: Some("new-name".to_string()),
+        };
+        let visible = m.list_accessible(Some("new-name"), Some(&matching), false);
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].id, owned_id);
+        assert_eq!(
+            visible[0].owner.as_ref().unwrap().subject,
+            "stable-subject-1"
+        );
+
+        // With complete stable identities, matching display names cannot
+        // override a different subject.
+        let outsider = Principal {
+            provider: "oidc".to_string(),
+            subject: "other-subject".to_string(),
+            username: Some("new-name".to_string()),
+        };
+        assert!(m
+            .list_accessible(Some("new-name"), Some(&outsider), false)
+            .is_empty());
+
+        // An ownerless space falls back even for a current session.
+        let visible = m.list_accessible(Some("legacy-user"), Some(&outsider), false);
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].id, legacy_id);
+
+        // A session minted before `sub` was added also falls back, even when
+        // the stored space already has an owner.
+        let visible = m.list_accessible(Some("Renamed personal space"), None, false);
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].id, owned_id);
     }
 
     #[test]
@@ -946,7 +1033,7 @@ mod tests {
             m.create(cfg, true).unwrap();
         }
         let names: Vec<String> = m
-            .list_accessible(Some("anyone"), false)
+            .list_accessible(Some("anyone"), None, false)
             .into_iter()
             .map(|s| s.name)
             .collect();
