@@ -36,6 +36,7 @@ pub struct AdminState {
     /// directory client is configured, user listing is served from it.
     pub oidc_enabled: bool,
     pub directory: Option<Arc<crate::auth::oidc_directory::OidcDirectory>>,
+    pub token_store: Arc<crate::auth::TokenStore>,
     /// Retained so the admin gate can resolve the session username when
     /// deciding whether a non-admin may manage their own same-named space.
     pub authenticator: Arc<Authenticator>,
@@ -51,6 +52,7 @@ impl AdminState {
         users: Arc<UserStore>,
         authenticator: Arc<Authenticator>,
         runtime_availability: crate::runtime::RuntimeAvailability,
+        token_store: Arc<crate::auth::TokenStore>,
     ) -> Self {
         let oidc_enabled = crate::auth::oidc_enabled();
         let directory = crate::auth::oidc_directory::OidcDirectory::from_env().map(Arc::new);
@@ -85,6 +87,7 @@ impl AdminState {
                 runtime_availability,
                 oidc_enabled: true,
                 directory: directory.clone(),
+                token_store,
                 authenticator: authenticator_for_state.clone(),
             };
         }
@@ -104,6 +107,7 @@ impl AdminState {
                 runtime_availability,
                 oidc_enabled: false,
                 directory: directory.clone(),
+                token_store,
                 authenticator: authenticator_for_state.clone(),
             };
         }
@@ -154,6 +158,7 @@ impl AdminState {
             runtime_availability,
             oidc_enabled: false,
             directory,
+            token_store,
             authenticator: authenticator_for_state,
         }
     }
@@ -448,9 +453,44 @@ fn directory_user_json(user: &crate::auth::oidc_directory::DirectoryUser) -> ser
     })
 }
 
-async fn handle_list_users(State(state): State<Arc<AdminState>>) -> Response {
+fn directory_error_response(error: crate::auth::oidc_directory::DirectoryError) -> Response {
+    use crate::auth::oidc_directory::DirectoryError;
+
+    match error {
+        DirectoryError::ReauthenticationRequired => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "error": "oidc_reauthentication_required",
+                "message": "GitLab directory requires an administrator to sign in again",
+            })),
+        )
+            .into_response(),
+        DirectoryError::Forbidden => (
+            StatusCode::FORBIDDEN,
+            Json(json!({
+                "error": "oidc_directory_forbidden",
+                "message": "GitLab denied access to the user directory",
+            })),
+        )
+            .into_response(),
+        DirectoryError::Request(error) => (
+            StatusCode::BAD_GATEWAY,
+            format!("could not load user directory: {error}"),
+        )
+            .into_response(),
+    }
+}
+
+async fn handle_list_users(
+    State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
+) -> Response {
     if let Some(directory) = &state.directory {
-        return match directory.list_users().await {
+        let username = session_username(&state, &headers);
+        return match directory
+            .list_users(username.as_deref(), &state.token_store)
+            .await
+        {
             Ok(users) => {
                 let mut out = serde_json::Map::new();
                 for user in &users {
@@ -458,11 +498,7 @@ async fn handle_list_users(State(state): State<Arc<AdminState>>) -> Response {
                 }
                 Json(serde_json::Value::Object(out)).into_response()
             }
-            Err(error) => (
-                StatusCode::BAD_GATEWAY,
-                format!("could not load user directory: {error}"),
-            )
-                .into_response(),
+            Err(error) => directory_error_response(error),
         };
     }
     Json(state.users.list()).into_response()
@@ -470,19 +506,20 @@ async fn handle_list_users(State(state): State<Arc<AdminState>>) -> Response {
 
 async fn handle_get_user(
     State(state): State<Arc<AdminState>>,
+    headers: HeaderMap,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
     if let Some(directory) = &state.directory {
-        return match directory.list_users().await {
+        let username = session_username(&state, &headers);
+        return match directory
+            .list_users(username.as_deref(), &state.token_store)
+            .await
+        {
             Ok(users) => match users.into_iter().find(|user| user.username == name) {
                 Some(user) => Json(directory_user_json(&user)).into_response(),
                 None => user_store_error(format!("no such user {name:?}")),
             },
-            Err(error) => (
-                StatusCode::BAD_GATEWAY,
-                format!("could not load user directory: {error}"),
-            )
-                .into_response(),
+            Err(error) => directory_error_response(error),
         };
     }
     match state.users.get(&name) {
@@ -850,6 +887,7 @@ mod tests {
             },
             runtime: Box::new(|_| None),
             metrics: None,
+            oidc_token_store: Default::default(),
             auth: InstanceAuth::Accounts {
                 users,
                 authenticator,
@@ -890,6 +928,7 @@ mod tests {
             users.clone(),
             authenticator,
             runtime_availability,
+            Default::default(),
         ));
         // Nested at `/api` so these tests address the same URIs the unified
         // surface exposes at `/api/admin/...` minus its own prefix.
@@ -926,6 +965,21 @@ mod tests {
             .header("host", "localhost")
             .body(Body::empty())
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn directory_reauthentication_error_is_the_expected_json_503() {
+        let response = directory_error_response(
+            crate::auth::oidc_directory::DirectoryError::ReauthenticationRequired,
+        );
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(
+            body_json(response).await,
+            serde_json::json!({
+                "error": "oidc_reauthentication_required",
+                "message": "GitLab directory requires an administrator to sign in again",
+            })
+        );
     }
 
     #[tokio::test]
@@ -972,6 +1026,7 @@ mod tests {
             users.clone(),
             authenticator.clone(),
             crate::runtime::RuntimeAvailability::Available,
+            Default::default(),
         );
 
         // A private proxy-auth space likewise needs no local session verifier.

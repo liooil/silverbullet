@@ -79,6 +79,8 @@ pub struct ServerState {
     /// Self-contained OIDC login flow. Present only for account-managed
     /// servers when `SB_OIDC_ISSUER` and `SB_OIDC_CLIENT_ID` are configured.
     pub oidc: Option<Arc<crate::auth::OidcClient>>,
+    /// Process-local OIDC tokens shared with the multi-space administrator API.
+    pub oidc_token_store: Arc<crate::auth::TokenStore>,
     /// Shell-execution policy for `/.shell`.
     pub shell: ShellConfig,
     /// Request metrics. `None` disables counting and `/metrics`.

@@ -92,6 +92,7 @@ pub async fn build_multi_stack(
     let session = SessionPolicy::from_env();
 
     let metrics = config.metrics_port.map(|_| Arc::new(Metrics::new()));
+    let oidc_token_store = Arc::new(silverbullet_server::auth::TokenStore::default());
     let (runtime, runtime_availability) = space_runtime_factory(&root);
     let deps = InstanceDeps {
         root: root.clone(),
@@ -101,6 +102,7 @@ pub async fn build_multi_stack(
         },
         runtime,
         metrics: metrics.clone(),
+        oidc_token_store: oidc_token_store.clone(),
         auth: InstanceAuth::Accounts {
             users: store.clone(),
             authenticator: authenticator.clone(),
@@ -172,6 +174,7 @@ pub async fn build_multi_stack(
         store.clone(),
         authenticator.clone(),
         runtime_availability,
+        oidc_token_store,
     ));
     let spaces_state = Arc::new(SpaceIndexState::new(
         manager.clone(),

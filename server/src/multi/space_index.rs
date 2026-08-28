@@ -420,6 +420,7 @@ mod tests {
             },
             runtime: Box::new(|_| None),
             metrics: None,
+            oidc_token_store: Default::default(),
             auth: InstanceAuth::Accounts {
                 users: users.clone(),
                 authenticator: authenticator.clone(),
@@ -455,6 +456,7 @@ mod tests {
             users.clone(),
             authenticator.clone(),
             crate::runtime::RuntimeAvailability::Available,
+            Default::default(),
         ));
         let state = Arc::new(SpaceIndexState::new(
             manager,

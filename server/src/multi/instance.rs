@@ -48,6 +48,7 @@ pub struct InstanceDeps {
     pub assets: AssetFactories,
     pub runtime: RuntimeFactory,
     pub metrics: Option<Arc<crate::metrics::Metrics>>,
+    pub oidc_token_store: Arc<crate::auth::TokenStore>,
     /// Authentication source for every instance built by this manager.
     pub auth: InstanceAuth,
     pub version: String,
@@ -367,7 +368,13 @@ fn try_build_state(
     let headless_token = generate_token();
     let oidc = match &deps.auth {
         InstanceAuth::Accounts { authenticator, .. } => OidcConfig::from_env()
-            .map(|config| Arc::new(OidcClient::new(config, authenticator.clone()))),
+            .map(|config| {
+                Arc::new(OidcClient::new(
+                    config,
+                    authenticator.clone(),
+                    deps.oidc_token_store.clone(),
+                ))
+            }),
         InstanceAuth::Single(_) => None,
     };
     let (authorizer, login): AuthPair = match &deps.auth {
@@ -478,6 +485,7 @@ fn try_build_state(
         authorizer,
         login,
         oidc,
+        oidc_token_store: deps.oidc_token_store.clone(),
         shell: ShellConfig {
             enabled: shell_enabled,
             whitelist: config.shell.whitelist.clone(),
@@ -511,6 +519,7 @@ mod tests {
             },
             runtime: Box::new(|_req| None),
             metrics: None,
+            oidc_token_store: Default::default(),
             auth: InstanceAuth::Single(Some(
                 crate::auth::AuthConfig::try_parse(Some("admin:pw"), None, None, None, None)
                     .unwrap()

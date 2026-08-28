@@ -36,5 +36,5 @@ tokio-stream = { workspace = true }
 
 [dev-dependencies]
 silverbullet-server-common = { path = "../server-common", features = ["testing"] }
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "test-util"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "sync", "time", "test-util"] }
 tempfile = "3"

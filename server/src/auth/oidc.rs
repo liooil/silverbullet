@@ -22,6 +22,7 @@ use crate::auth::cookie::{
     CookieOptions,
 };
 use crate::auth::login::SESSION_EXPIRY_SECS;
+use crate::auth::{TokenEntry, TokenStore};
 use crate::state::ServerState;
 
 const STATE_TTL_SECS: u64 = 60 * 60;
@@ -138,10 +139,15 @@ pub struct OidcClient {
     state_key: Vec<u8>,
     http: reqwest::Client,
     discovery: tokio::sync::OnceCell<DiscoveryDocument>,
+    token_store: Arc<TokenStore>,
 }
 
 impl OidcClient {
-    pub fn new(config: OidcConfig, authenticator: Arc<Authenticator>) -> Self {
+    pub fn new(
+        config: OidcConfig,
+        authenticator: Arc<Authenticator>,
+        token_store: Arc<TokenStore>,
+    ) -> Self {
         let state_key = authenticator.derive_key(STATE_KEY_CONTEXT);
         Self {
             config,
@@ -152,6 +158,7 @@ impl OidcClient {
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new()),
             discovery: tokio::sync::OnceCell::new(),
+            token_store,
         }
     }
 
@@ -181,29 +188,18 @@ impl OidcClient {
                 if let Some(endpoint) = document.end_session_endpoint.as_deref() {
                     validate_endpoint("end_session_endpoint", endpoint)?;
                 }
-                if self.config.force_http {
-                    document.authorization_endpoint = force_http(&document.authorization_endpoint);
-                    document.token_endpoint = force_http(&document.token_endpoint);
-                    document.jwks_uri = force_http(&document.jwks_uri);
-                    if let Some(endpoint) = document.userinfo_endpoint.as_deref() {
-                        document.userinfo_endpoint = Some(force_http(endpoint));
-                    }
-                    if let Some(endpoint) = document.end_session_endpoint.as_deref() {
-                        document.end_session_endpoint = Some(force_http(endpoint));
-                    }
-                }
-                if let Some(host) = self.config.force_host.as_deref() {
-                    document.authorization_endpoint =
-                        force_host(&document.authorization_endpoint, host);
-                    document.token_endpoint = force_host(&document.token_endpoint, host);
-                    document.jwks_uri = force_host(&document.jwks_uri, host);
-                    if let Some(endpoint) = document.userinfo_endpoint.as_deref() {
-                        document.userinfo_endpoint = Some(force_host(endpoint, host));
-                    }
-                    if let Some(endpoint) = document.end_session_endpoint.as_deref() {
-                        document.end_session_endpoint = Some(force_host(endpoint, host));
-                    }
-                }
+                document.authorization_endpoint =
+                    rewrite_endpoint(&self.config, &document.authorization_endpoint);
+                document.token_endpoint = rewrite_endpoint(&self.config, &document.token_endpoint);
+                document.jwks_uri = rewrite_endpoint(&self.config, &document.jwks_uri);
+                document.userinfo_endpoint = document
+                    .userinfo_endpoint
+                    .as_deref()
+                    .map(|endpoint| rewrite_endpoint(&self.config, endpoint));
+                document.end_session_endpoint = document
+                    .end_session_endpoint
+                    .as_deref()
+                    .map(|endpoint| rewrite_endpoint(&self.config, endpoint));
                 Ok(document)
             })
             .await
@@ -253,11 +249,12 @@ impl OidcClient {
         let mut url = reqwest::Url::parse(authorization_endpoint).map_err(|error| {
             OidcError::InvalidConfiguration(format!("invalid authorization_endpoint: {error}"))
         })?;
+        let extra_scopes = std::env::var("SB_OIDC_EXTRA_SCOPES").unwrap_or_default();
         url.query_pairs_mut()
             .append_pair("response_type", "code")
             .append_pair("client_id", &self.config.client_id)
             .append_pair("redirect_uri", &self.config.redirect_uri)
-            .append_pair("scope", "openid profile")
+            .append_pair("scope", &authorize_scope(&extra_scopes))
             .append_pair("state", state)
             .append_pair("nonce", nonce);
         if !challenge.is_empty() {
@@ -344,19 +341,22 @@ impl OidcClient {
         }
         let state = self.verify_state(state)?;
         let discovery = self.discovery().await?;
-        let (id_token, access_token) = self
-            .exchange_code(code, &state.code_verifier, discovery)
-            .await?;
+        let token = self.exchange_code(code, &state.code_verifier, discovery).await?;
         let claims = self
-            .verify_id_token(&id_token, &state.nonce, discovery)
+            .verify_id_token(&token.id_token, &state.nonce, discovery)
             .await?;
         let username = self
-            .resolve_username(&claims, discovery, &access_token)
+            .resolve_username(&claims, discovery, &token.access_token)
             .await?;
         Ok(OidcCallback {
             username,
             return_to: state.return_to,
-            id_token,
+            id_token: token.id_token,
+            access_token: token.access_token,
+            refresh_token: token.refresh_token,
+            expires_at: token
+                .expires_in
+                .map(|expires_in| now_secs().saturating_add(expires_in)),
         })
     }
 
@@ -365,7 +365,7 @@ impl OidcClient {
         code: &str,
         verifier: &str,
         discovery: &DiscoveryDocument,
-    ) -> Result<(String, String), OidcError> {
+    ) -> Result<TokenResponse, OidcError> {
         let mut form = vec![
             ("grant_type", "authorization_code"),
             ("code", code),
@@ -414,7 +414,7 @@ impl OidcClient {
                 "token response did not contain an ID token",
             ));
         }
-        Ok((token.id_token, token.access_token))
+        Ok(token)
     }
 
     async fn verify_id_token(
@@ -599,6 +599,11 @@ impl OidcClient {
             })
             .unwrap_or_else(|_| "/".to_string())
     }
+
+    #[cfg(test)]
+    fn token_store(&self) -> &Arc<TokenStore> {
+        &self.token_store
+    }
 }
 
 pub struct OidcCallback {
@@ -607,6 +612,9 @@ pub struct OidcCallback {
     /// The raw provider ID token, kept so logout can present it as
     /// `id_token_hint` at the provider's end-session endpoint.
     pub id_token: String,
+    pub access_token: String,
+    pub refresh_token: Option<String>,
+    pub expires_at: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -622,11 +630,15 @@ struct StateClaims {
     exp: usize,
 }
 
-#[derive(Debug, Deserialize)]
-struct TokenResponse {
+#[derive(Deserialize)]
+pub(crate) struct TokenResponse {
     id_token: String,
     #[serde(default)]
     access_token: String,
+    #[serde(default)]
+    refresh_token: Option<String>,
+    #[serde(default)]
+    expires_in: Option<u64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -737,7 +749,7 @@ fn decode_id_token(
     }
 }
 
-fn canonical_issuer(issuer: &str) -> &str {
+pub(crate) fn canonical_issuer(issuer: &str) -> &str {
     issuer.trim().trim_end_matches('/')
 }
 
@@ -780,7 +792,20 @@ fn force_host(value: &str, host: &str) -> String {
     }
 }
 
-fn validate_endpoint(name: &str, value: &str) -> Result<(), OidcError> {
+pub(crate) fn rewrite_endpoint(config: &OidcConfig, value: &str) -> String {
+    let value = if config.force_http {
+        force_http(value)
+    } else {
+        value.to_string()
+    };
+    if let Some(host) = config.force_host.as_deref() {
+        force_host(&value, host)
+    } else {
+        value
+    }
+}
+
+pub(crate) fn validate_endpoint(name: &str, value: &str) -> Result<(), OidcError> {
     let url = reqwest::Url::parse(value)
         .map_err(|error| OidcError::InvalidConfiguration(format!("invalid {name}: {error}")))?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
@@ -789,6 +814,12 @@ fn validate_endpoint(name: &str, value: &str) -> Result<(), OidcError> {
         )));
     }
     Ok(())
+}
+
+fn authorize_scope(extra_scopes: &str) -> String {
+    let mut scopes = vec!["openid", "profile"];
+    scopes.extend(extra_scopes.split_whitespace());
+    scopes.join(" ")
 }
 
 fn random_urlsafe(bytes: usize) -> Result<String, OidcError> {
@@ -979,6 +1010,14 @@ pub async fn handle_callback(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
+    oidc.token_store.put(
+        &callback.username,
+        TokenEntry {
+            access_token: callback.access_token,
+            refresh_token: callback.refresh_token,
+            expires_at: callback.expires_at,
+        },
+    );
 
     let options = CookieOptions {
         path: "/".to_string(),
@@ -1001,9 +1040,13 @@ pub async fn handle_logout(State(state): State<Arc<ServerState>>, headers: Heade
     // Pull the provider's ID token out of the session we are about to clear so
     // the provider can be asked to end its own session too (id_token_hint).
     let name = auth_cookie_name(&request_host(&headers));
-    let id_token = cookie_value(&headers, &name)
+    let claims = cookie_value(&headers, &name)
         .and_then(|token| oidc.authenticator.verify_jwt(&token).ok())
-        .and_then(|claims| claims.id_token);
+        .filter(|claims| claims.credential_version.is_none());
+    if let Some(claims) = claims.as_ref() {
+        oidc.token_store.remove(&claims.username);
+    }
+    let id_token = claims.and_then(|claims| claims.id_token);
     let options = CookieOptions {
         path: "/".to_string(),
         max_age_secs: Some(0),
@@ -1052,21 +1095,26 @@ mod tests {
         exp: u64,
     }
 
+    fn test_config() -> OidcConfig {
+        OidcConfig {
+            issuer: "https://id.example/application/o/wiki/".to_string(),
+            client_id: "silverbullet".to_string(),
+            client_secret: "secret".to_string(),
+            redirect_uri: "https://wiki.example/.auth/oidc/callback".to_string(),
+            force_http: false,
+            force_host: None,
+            disable_pkce: false,
+        }
+    }
+
     fn test_client(secret: u8) -> OidcClient {
         OidcClient::new(
-            OidcConfig {
-                issuer: "https://id.example/application/o/wiki/".to_string(),
-                client_id: "silverbullet".to_string(),
-                client_secret: "secret".to_string(),
-                redirect_uri: "https://wiki.example/.auth/oidc/callback".to_string(),
-                force_http: false,
-                force_host: None,
-                disable_pkce: false,
-            },
+            test_config(),
             Arc::new(Authenticator::from_secret_bytes(
                 vec![secret; 32],
                 "test".to_string(),
             )),
+            Arc::new(TokenStore::default()),
         )
     }
 
@@ -1140,6 +1188,29 @@ mod tests {
             Some("S256")
         );
         assert_eq!(query.get("nonce").map(String::as_str), Some("nonce-1"));
+    }
+
+    #[test]
+    fn extra_authorization_scopes_are_whitespace_split() {
+        assert_eq!(authorize_scope(""), "openid profile");
+        assert_eq!(
+            authorize_scope(" read_user\tapi\nemail "),
+            "openid profile read_user api email"
+        );
+    }
+
+    #[test]
+    fn oidc_client_retains_the_injected_shared_store() {
+        let store = Arc::new(TokenStore::default());
+        let client = OidcClient::new(
+            test_config(),
+            Arc::new(Authenticator::from_secret_bytes(
+                vec![3; 32],
+                "test".to_string(),
+            )),
+            store.clone(),
+        );
+        assert!(Arc::ptr_eq(client.token_store(), &store));
     }
 
     #[test]

@@ -409,6 +409,7 @@ mod tests {
             },
             runtime: Box::new(|_| None),
             metrics: None,
+            oidc_token_store: Default::default(),
             auth: InstanceAuth::Single(Some(
                 crate::auth::AuthConfig::try_parse(Some("admin:pw"), None, None, None, None)
                     .unwrap()

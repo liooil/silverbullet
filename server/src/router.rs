@@ -314,6 +314,7 @@ mod auth_tests {
                 disable_pkce: false,
             },
             authenticator,
+            state.oidc_token_store.clone(),
         )));
 
         let response = crate::build_router(Arc::new(state))

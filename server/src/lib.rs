@@ -57,6 +57,7 @@ mod test_support {
             authorizer: None,
             login: None,
             oidc: None,
+            oidc_token_store: Default::default(),
             shell: crate::shell::ShellConfig {
                 enabled: true,
                 whitelist: vec![],

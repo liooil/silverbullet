@@ -301,6 +301,7 @@ mod tests {
                 disable_pkce: false,
             },
             authenticator,
+            s.oidc_token_store.clone(),
         )));
         seed_bundle(&s, ".client/index.html", INDEX_TPL);
         Arc::new(s)

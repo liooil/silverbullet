@@ -125,6 +125,7 @@ pub(crate) async fn run_single(
         },
         runtime: crate::multi::space_runtime_factory(&root).0,
         metrics: metrics.clone(),
+        oidc_token_store: Default::default(),
         auth: InstanceAuth::Single(auth),
         version: crate::VERSION.to_string(),
         main_port: config.port,

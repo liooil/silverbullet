@@ -203,6 +203,7 @@ mod tests {
             },
             runtime: Box::new(|_| None),
             metrics: None,
+            oidc_token_store: Default::default(),
             auth: InstanceAuth::Single(None),
             version: "test".into(),
             main_port: 3000,
