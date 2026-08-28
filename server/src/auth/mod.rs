@@ -15,6 +15,7 @@ pub mod lockout;
 pub mod login;
 pub mod oidc;
 pub mod oidc_directory;
+pub mod oidc_token_store;
 pub mod password;
 
 pub use authenticator::{Authenticator, AUTH_FILE_NAME, MULTI_AUTH_FILE_NAME};
@@ -34,6 +35,7 @@ pub use jwt_authorizer::JwtAuthorizer;
 pub use lockout::LockoutTimer;
 pub use login::LoginManager;
 pub use oidc::{oidc_enabled, OidcClient, OidcConfig};
+pub use oidc_token_store::{TokenEntry, TokenStore};
 
 /// Verifies a username/password pair against some backing credential store.
 /// Lets `LoginManager` drive either the legacy single-user `AuthConfig` or a
