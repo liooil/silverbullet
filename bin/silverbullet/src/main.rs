@@ -60,7 +60,7 @@ enum Command {
     },
 }
 
-fn main() -> std::process::ExitCode {
+pub(crate) fn main() -> std::process::ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
             // Default to `info`, but silence chromiumoxide's noisy `WARN`s. With
