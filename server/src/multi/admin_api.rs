@@ -1002,7 +1002,7 @@ mod tests {
     }
 
     #[test]
-    fn proxy_spaces_do_not_retain_the_session_authenticator() {
+    fn local_account_spaces_retain_the_session_authenticator() {
         use crate::multi::config::{Binding, SpaceConfig};
         use crate::multi::instance::{build_instance, InstanceStatus};
 
@@ -1013,8 +1013,7 @@ mod tests {
             .unwrap();
         let authenticator = test_authenticator();
 
-        // Constructing the admin gate does not leave a state alive here, and
-        // proxy-auth spaces read identity from a trusted request header.
+        // Constructing the admin gate does not leave a state alive here.
         let manager = MultiManager::boot(
             dir.path().to_path_buf(),
             deps(dir.path(), users.clone(), authenticator.clone()),
@@ -1029,7 +1028,8 @@ mod tests {
             Default::default(),
         );
 
-        // A private proxy-auth space likewise needs no local session verifier.
+        // A private local-account space retains the shared authenticator for
+        // both its JWT authorizer and its login manager.
         let cfg = SpaceConfig {
             name: "Root".into(),
             folder: dir.path().to_str().unwrap().to_string(),
@@ -1059,7 +1059,7 @@ mod tests {
             inst.status
         );
 
-        assert_eq!(Arc::strong_count(&authenticator), 1);
+        assert!(Arc::strong_count(&authenticator) > 1);
     }
 
     #[tokio::test]

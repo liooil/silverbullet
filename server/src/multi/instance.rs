@@ -16,7 +16,7 @@ use crate::auth::{
     headless_cookie_name, AuthConfig, Authenticator, HeadlessTokenAuthorizer, JwtAuthorizer,
     LockoutTimer, LoginManager, OidcClient, OidcConfig, RequestAuthorizer,
 };
-use crate::multi::access::SessionPolicy;
+use crate::multi::access::{SessionPolicy, SpaceUsersAuth, UserTokenAuthorizer};
 use crate::multi::config::{Binding, SpaceConfig};
 use crate::multi::users::UserStore;
 use crate::multi::validate::normalize_prefix;
@@ -287,7 +287,6 @@ fn build_env_style_auth(
     Ok((Some(authorizer), Some(login)))
 }
 
-#[allow(dead_code)]
 fn member_claims_filter(
     store: Arc<UserStore>,
     members: BTreeSet<String>,
@@ -298,7 +297,6 @@ fn member_claims_filter(
     })
 }
 
-#[allow(dead_code)]
 fn member_name_filter(
     store: Arc<UserStore>,
     members: BTreeSet<String>,
@@ -403,7 +401,7 @@ fn try_build_state(
                 None,
             )
         }
-        InstanceAuth::Accounts { .. } => {
+        InstanceAuth::Accounts { .. } if crate::auth::proxy_auth_enabled() => {
             // Proxy-auth mode: the upstream identity provider is the
             // identity source; the space's `members` list decides access.
             // No SB login flow (`users.json`) is involved.
@@ -412,6 +410,50 @@ fn try_build_state(
                 Some(Arc::new(crate::auth::ProxyMembersAuthorizer::new(members))),
                 None,
             )
+        }
+        InstanceAuth::Accounts {
+            users: store,
+            authenticator,
+            session,
+        } => {
+            let members: BTreeSet<String> = config.members.keys().cloned().collect();
+            let jwt: Box<dyn RequestAuthorizer> = Box::new(JwtAuthorizer::with_filter(
+                authenticator.clone(),
+                String::new(),
+                String::new(),
+                member_claims_filter(store.clone(), members.clone()),
+            ));
+            let tokens: Box<dyn RequestAuthorizer> = Box::new(UserTokenAuthorizer::new(
+                jwt,
+                store.clone(),
+                member_name_filter(store.clone(), members.clone()),
+            ));
+            let authorizer: Arc<dyn RequestAuthorizer> = Arc::new(HeadlessTokenAuthorizer::new(
+                tokens,
+                headless_cookie_name(id),
+                headless_token.clone(),
+            ));
+            let verifier = Arc::new(SpaceUsersAuth {
+                store: store.clone(),
+                members,
+            });
+            let version_store = store.clone();
+            let login = Arc::new(
+                LoginManager::new(
+                    authenticator.clone(),
+                    verifier,
+                    session.remember_me_hours,
+                    session.lockout(),
+                    prefix.to_string(),
+                )
+                .with_credential_version(Arc::new(move |username| {
+                    version_store
+                        .credential_version(username)
+                        .unwrap_or_default()
+                }))
+                .with_server_wide_session(),
+            );
+            (Some(authorizer), Some(login))
         }
     };
 
@@ -825,6 +867,8 @@ mod tests {
         store
             .create_user("eve", "evepw12345", false, Profile::default())
             .unwrap();
+        let bob_token = store.create_token("bob", "t").unwrap();
+        let eve_token = store.create_token("eve", "t").unwrap();
         let authenticator = Arc::new(Authenticator::from_secret_bytes(vec![8; 32], "v1".into()));
         deps.auth = InstanceAuth::Accounts {
             users: store,
@@ -869,7 +913,7 @@ mod tests {
             .oneshot(
                 axum::http::Request::builder()
                     .uri("/.config")
-                    .header("X-Authentik-Username", "bob")
+                    .header("authorization", format!("Bearer {bob_token}"))
                     .body(axum::body::Body::empty())
                     .unwrap(),
             )
@@ -881,7 +925,7 @@ mod tests {
             .oneshot(
                 axum::http::Request::builder()
                     .uri("/.config")
-                    .header("X-Authentik-Username", "eve")
+                    .header("authorization", format!("Bearer {eve_token}"))
                     .body(axum::body::Body::empty())
                     .unwrap(),
             )
@@ -909,20 +953,22 @@ mod tests {
             session: SessionPolicy::default(),
         };
 
-        let mut members = std::collections::BTreeMap::new();
-        members.insert("admin".to_string(), serde_json::Map::new());
         let cfg = space_users_model(
             Binding::Prefix { prefix: "/".into() },
             false,
-            members,
+            Default::default(),
             dir.path().to_str().unwrap(),
         );
         let router = build_instance("root", &cfg, &deps).router.unwrap();
+        let version = store.credential_version("admin").unwrap();
+        let jwt = authenticator
+            .issue_jwt_with_version("admin", version, 3600)
+            .unwrap();
         let get = |path: &str| {
             axum::http::Request::builder()
                 .uri(path)
                 .header("host", "localhost")
-                .header("X-Authentik-Username", "admin")
+                .header("cookie", format!("auth_localhost={jwt}"))
                 .body(axum::body::Body::empty())
                 .unwrap()
         };

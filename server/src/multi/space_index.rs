@@ -262,6 +262,9 @@ fn profile_error(message: String) -> Response {
 
 async fn handle_list(State(state): State<Arc<SpaceIndexState>>, headers: HeaderMap) -> Response {
     let username = current_username(&state, &headers);
+    if username.is_none() && !state.oidc_enabled && !state.proxy_auth_enabled {
+        return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
+    }
     let admin = username
         .as_deref()
         .map(|user| current_user_is_admin(&state, user))
@@ -527,7 +530,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn shell_is_public_and_anonymous_list_shows_public_spaces_only() {
+    async fn shell_is_public_and_local_account_list_requires_a_session() {
         let (_dir, router) = setup();
         assert_eq!(
             send(
@@ -538,9 +541,7 @@ mod tests {
             .status(),
             StatusCode::OK
         );
-        // Anonymous callers can read the public space list but nothing else.
-        let body = json_body(list(&router, None).await).await;
-        assert_eq!(space_names(&body), ["Public"]);
+        assert_eq!(list(&router, None).await.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]
