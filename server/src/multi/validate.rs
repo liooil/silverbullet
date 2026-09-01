@@ -117,8 +117,8 @@ pub fn validate(
             }
         }
         for member in space.members.keys() {
-            // In external-auth mode (proxy header or OIDC) Authentik is the
-            // identity source of record: members are Authentik usernames and
+            // In external-auth mode (proxy header or OIDC) the external provider is the
+            // identity source of record: members are identity-provider usernames and
             // need not exist in users.json (which is absent entirely). Skip
             // the existence check.
             if !known_users.contains(member)

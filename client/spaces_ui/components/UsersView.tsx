@@ -48,7 +48,7 @@ export function UserList({
   onUnauthorized,
 }: {
   currentUsername: string;
-  /** Identities come from Authentik; local account creation is unavailable. */
+  /** Identities come from the configured identity provider; local account creation is unavailable. */
   oidc: boolean;
   onUnauthorized: () => void;
 }) {
@@ -103,7 +103,7 @@ export function UserList({
           {oidc ? (
             <p class="sb-help-text">
               {t(
-                "Users are managed in the identity provider (Authentik) — this list is read-only here.",
+                "Users are managed in the identity provider — this list is read-only here.",
               )}
             </p>
           ) : (
@@ -201,7 +201,7 @@ export function UserDetail({
 }: {
   username: string;
   currentUsername: string;
-  /** Identities come from Authentik; local account mutation is unavailable. */
+  /** Identities come from the configured identity provider; local account mutation is unavailable. */
   oidc: boolean;
   onUnauthorized: () => void;
 }) {
@@ -305,7 +305,7 @@ export function UserDetail({
         {oidc ? (
           <p class="sb-help-text">
             {t(
-              "Full name and email are managed in the identity provider (Authentik).",
+              "Full name and email are managed in the identity provider.",
             )}
           </p>
         ) : (

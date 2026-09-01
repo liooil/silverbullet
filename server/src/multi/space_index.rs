@@ -275,7 +275,8 @@ async fn handle_shell(
     _headers: HeaderMap,
 ) -> Response {
     // The shell is served to everyone — anonymous included. OIDC deployments
-    // have no usable account/password form (accounts live in Authentik), so
+    // have no usable account/password form (accounts live in the configured
+    // identity provider), so
     // the client renders a read-only space list with a sign-in button when
     // its session request comes back 401; `data-oidc` tells it which mode it
     // is in. Every data endpoint behind the shell still authorizes per

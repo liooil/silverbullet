@@ -2,12 +2,12 @@
 
 ## Goal
 
-SilverBullet handles its own authentication against Authentik via OIDC, so
-Traefik no longer needs ForwardAuth on every request (pure forwarding). SB:
-initiates login (302 -> Authentik authorize), exchanges the code, verifies the
-ID token via JWKS, mints its own session cookie (existing `Authenticator`), and
-authorizes per space via `members` (spaces.json). Anonymous browsing of public
-spaces stays open; private spaces require a session.
+SilverBullet handles its own authentication against a configured OIDC provider,
+so a reverse proxy no longer needs ForwardAuth on every request. SB initiates
+login, exchanges the code, verifies the ID token via JWKS, mints its own session
+cookie (existing `Authenticator`), and authorizes per space via `members`
+(`spaces.json`). Anonymous browsing of public spaces stays open; private spaces
+require a session.
 
 ## Context (fork state)
 
@@ -39,6 +39,22 @@ spaces stays open; private spaces require a session.
   (discovery document at `<issuer>/.well-known/openid-configuration`).
 - `SB_OIDC_CLIENT_ID`, `SB_OIDC_CLIENT_SECRET`.
 - `SB_OIDC_REDIRECT_URI` — e.g. `https://wiki.xiteng.site/.auth/oidc/callback`.
+  In multi-space mode, the documented host-root callback is bridged to a
+  running prefix-bound space when necessary.
+- `SB_OIDC_REDIRECT_HOSTS` — optional comma- or whitespace-separated list of
+  additional `host[:port]` authorities allowed for host-aware redirect URIs.
+  The authority in `SB_OIDC_REDIRECT_URI` is always allowed; unlisted request
+  hosts fall back to that configured URI.
+- `SB_OIDC_FORCE_HTTP` — rewrite discovered provider endpoints to `http` for
+  deployments where the provider is only reachable over plain HTTP.
+- `SB_OIDC_FORCE_HOST` — rewrite the authority of discovered provider endpoints
+  to a configured `host[:port]`.
+- `SB_OIDC_DISABLE_PKCE` — omit PKCE for a provider that requires a confidential
+  client without a verifier. This is rejected unless `SB_OIDC_CLIENT_SECRET`
+  is set.
+- `SB_OIDC_DIRECTORY_URL`, `SB_OIDC_DIRECTORY_TOKEN` — optional GitLab base URL
+  and personal access token (`read_user` scope) used to populate the read-only
+  user directory in the space manager.
 - OIDC mode activates when `SB_OIDC_ISSUER` and `SB_OIDC_CLIENT_ID` are set.
   It wins over the header-proxy mode when both are configured. Header mode
   (`SB_TRUSTED_PROXY_AUTH=1`) stays supported and unchanged.
@@ -48,24 +64,27 @@ spaces stays open; private spaces require a session.
 1. **New `server/src/auth/oidc.rs`**:
    - `OidcConfig::from_env() -> Option<OidcConfig>` (None unless configured).
    - Discovery fetch (reqwest; cache the document) for authorize_endpoint,
-     token_endpoint, jwks_uri, issuer.
-   - `authorize_url(return_to) -> String`: response_type=code, client_id,
-     redirect_uri, scope=openid+profile, state (HMAC-signed return path with a
-     server secret — stateless), PKCE code_challenge (S256) with code_verifier
-     kept in a short-lived signed state too (or HMAC both into state).
-   - `handle_callback(code, state) -> Result<username, OidcError>`: verify
-     state signature, PKCE verifier, POST token exchange, verify ID token
-     signature via JWKS (rsa/simple ES), check issuer/aud/exp, extract
-     `preferred_username` (fall back to `sub`).
+     token_endpoint, jwks_uri, issuer, and optional userinfo/logout endpoints.
+   - `authorize_url(return_to, host) -> String`: response_type=code, client_id,
+     the allowlisted host-aware redirect URI, scope=openid+profile, state
+     (HMAC-signed return path with a server secret — stateless), and PKCE
+     code_challenge (S256) with code_verifier kept in the signed state.
+   - `handle_callback(code, state, host) -> Result<username, OidcError>`: verify
+     state signature, PKCE verifier, redirect URI and expiry, POST token
+     exchange, verify ID token signature via JWKS, check issuer/aud/exp, and
+     extract `preferred_username` (falling back to `sub`). When userinfo is
+     used, its `sub` must match the ID token subject.
    - Mint an SB session JWT using the existing `Authenticator`
      (`issue`/session API) and set the auth cookie — mirror what
      `LoginManager` does for username+password, minus the verifier.
 2. **Routes** (in `server/src/router.rs`, alongside `/.auth`):
-   - `GET /.auth/oidc/login?return_to=...` -> 302 to Authentik authorize.
+   - `GET /.auth/oidc/login?return_to=...` -> 302 to the provider authorize URL.
    - `GET /.auth/oidc/callback?code=...&state=...` -> exchange, mint cookie,
      302 back to the original page (from state).
    - `GET /.auth/oidc/logout` -> clear cookie, redirect to
-     `SB_OIDC_ISSUER`-based logout or `/`.
+     the provider's advertised logout endpoint or `/`.
+   - In multi-space mode, root OIDC routes dispatch to a matching host/root
+     space or redirect to a deterministic prefix-bound callback route.
 3. **Space authorization** (`server/src/multi/instance.rs`, Accounts branch):
    - OIDC mode: authorizer = `JwtAuthorizer::with_filter(authenticator, "", "",
      filter)` where filter allows `members.contains(username)` (admins via
@@ -74,7 +93,7 @@ spaces stays open; private spaces require a session.
    - Public spaces keep (None, None) -> anonymous open.
    - Ensure the 401 path from `require_authorization` carries a
      `location: /.auth/oidc/login` header (or the front-end gets a
-     redirect header) so the client bounces to Authentik. Check
+     redirect header) so the client bounces to the configured provider. Check
      `server/src/router.rs` / `server/src/handlers/auth.rs` for where 401s
      are built; the front-end (`http_space_primitives.ts`) already follows a
      `location` header on 401/403.
@@ -96,8 +115,8 @@ spaces stays open; private spaces require a session.
 
 ## Constraints
 
-- Do NOT `git commit`. Do NOT touch `bin/`, `compose.yml`, Dockerfiles,
-  front-end build, or deployment.
+- Keep local deployment artifacts out of this feature change: do not touch
+  `bin/`, `compose.yml`, Dockerfiles, the front-end build, or deployment files.
 - Additive: unset OIDC envs -> behavior identical to current proxy-auth mode.
 - `members` policy stays in spaces.json; no users.json.
 - Use `reqwest` (already a dependency). For JWKS verification prefer

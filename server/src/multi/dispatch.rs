@@ -56,10 +56,52 @@ pub fn build_main_router(
     if let Some(spaces) = spaces_router {
         router = router.nest_service(crate::multi::space_index::SPACES_PREFIX, spaces);
     }
+    // The spaces UI starts login/logout at the host root, while a prefix-bound
+    // space's OIDC routes are nested below its prefix. Resolve host-bound and
+    // root-prefix spaces directly, and bridge other hosts to one deterministic
+    // prefix space. The same bridge is needed for the provider callback when
+    // SB_OIDC_REDIRECT_URI uses the documented host-root callback path.
+    if crate::auth::oidc::oidc_enabled() {
+        router = router
+            .route("/.auth/oidc/login", axum::routing::get(dispatch_root_oidc))
+            .route(
+                "/.auth/oidc/callback",
+                axum::routing::get(dispatch_root_oidc),
+            )
+            .route("/.auth/oidc/logout", axum::routing::get(dispatch_root_oidc));
+    }
     router.fallback(dispatch).with_state(MainState {
         manager,
         spaces_mounted,
     })
+}
+
+async fn dispatch_root_oidc(State(state): State<MainState>, req: Request) -> Response {
+    let host = crate::auth::request_host(req.headers());
+    let path = req.uri().path().to_string();
+    let table = state.manager.registry().current();
+    if table
+        .resolve_main(&host, &path)
+        .is_some_and(|(_, prefix)| prefix.is_empty())
+    {
+        return dispatch(State(state), req).await;
+    }
+
+    let Some(prefix) = table
+        .instances
+        .values()
+        .filter(|inst| !inst.prefix.is_empty() && inst.router.is_some())
+        .map(|inst| inst.prefix.clone())
+        .min()
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let query = req
+        .uri()
+        .query()
+        .map(|query| format!("?{query}"))
+        .unwrap_or_default();
+    Redirect::temporary(&format!("{prefix}{path}{query}")).into_response()
 }
 
 async fn dispatch(State(state): State<MainState>, req: Request) -> Response {
@@ -288,6 +330,55 @@ mod tests {
         assert_eq!(
             get(&r, "localhost", "/.config").await.status(),
             StatusCode::NOT_FOUND
+        );
+    }
+
+    #[tokio::test]
+    async fn oidc_root_bridge_preserves_callback_query_and_sorts_prefixes() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = MultiManager::boot(
+            dir.path().to_path_buf(),
+            deps(dir.path()),
+            std::collections::BTreeSet::new(),
+        )
+        .unwrap();
+        m.create(
+            payload(
+                "Zed",
+                Binding::Prefix {
+                    prefix: "/z".into(),
+                },
+            ),
+            true,
+        )
+        .unwrap();
+        m.create(
+            payload(
+                "Alpha",
+                Binding::Prefix {
+                    prefix: "/a".into(),
+                },
+            ),
+            true,
+        )
+        .unwrap();
+
+        let response = dispatch_root_oidc(
+            State(MainState {
+                manager: m,
+                spaces_mounted: true,
+            }),
+            Request::builder()
+                .uri("/.auth/oidc/callback?code=code-1&state=state-1")
+                .header("host", "localhost")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+        assert_eq!(
+            response.headers()[axum::http::header::LOCATION],
+            "/a/.auth/oidc/callback?code=code-1&state=state-1"
         );
     }
 

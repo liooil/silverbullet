@@ -309,6 +309,10 @@ mod auth_tests {
                 client_id: "silverbullet".into(),
                 client_secret: "secret".into(),
                 redirect_uri: "https://wiki.example/.auth/oidc/callback".into(),
+                force_http: false,
+                force_host: None,
+                disable_pkce: false,
+                redirect_hosts: vec![],
             },
             authenticator,
         )));
