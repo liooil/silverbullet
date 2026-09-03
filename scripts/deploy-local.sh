@@ -60,6 +60,8 @@ compile_space_plugs() (
     --debug \
     --dist "$plug_build_dir" \
     "$SPACE_PLUG_MANIFEST"
+  sed -i -E '/^\/\/ .*\/tmp\/plug-compile-[^/]+\/input\.js$/d' \
+    "$plug_build_dir/git-blame.plug.js"
   install -m 0644 "$plug_build_dir/git-blame.plug.js" "$SPACE_PLUG_DIR/git-blame.plug.js"
 )
 
