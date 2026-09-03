@@ -187,9 +187,32 @@ describe("editor gutter state", () => {
       rev: firstRevision,
       startLine: 1,
       endLine: 3,
+      revisionLines: [8, 9, 10],
       revisionStartLine: 8,
       revisionEndLine: 10,
     });
+  });
+
+  test("keeps non-contiguous revision lines instead of widening the selection", () => {
+    const revision = "c".repeat(40);
+    const state = stateWithGutters(
+      [
+        {
+          id: "blame",
+          markers: [
+            { line: 1, text: "alice", rev: revision, revisionLine: 2 },
+            { line: 2, text: "alice", rev: revision, revisionLine: 8 },
+          ],
+        },
+      ],
+      "one\ntwo",
+    );
+    const group = state.field(editorGutterState).markers.iter().value!.cells[0]
+      .group!;
+
+    expect(group.revisionLines).toEqual([2, 8]);
+    expect(group.revisionStartLine).toBe(2);
+    expect(group.revisionEndLine).toBe(8);
   });
 
   test("uses the longest marker text when width is not explicit", () => {
@@ -507,6 +530,7 @@ describe("editor gutter diffs", () => {
       rev,
       startLine: 1,
       endLine: 1,
+      revisionLines: [1],
       revisionStartLine: 1,
       revisionEndLine: 1,
     };
@@ -586,6 +610,36 @@ describe("editor gutter diffs", () => {
     ]);
   });
 
+  test("clips a large changed segment to the exact selected revision lines", () => {
+    expect(
+      parseEditorGutterDiff(
+        "@@ -1,6 +1,6 @@\n+one\n+two\n+three\n+four\n+five\nsix",
+        2,
+        5,
+        [2, 5],
+      ),
+    ).toEqual([
+      { text: "@@ -1,6 +1,6 @@", cssClass: "sb-revision-diff-hunk" },
+      { text: "+two", cssClass: "sb-revision-diff-add" },
+      { text: "+five", cssClass: "sb-revision-diff-add" },
+    ]);
+  });
+
+  test("keeps the deleted side of a selected replacement without context", () => {
+    expect(
+      parseEditorGutterDiff(
+        "@@ -1,5 +1,5 @@\n-old\n+new\n+another new\n context\n-far old\n+far new",
+        1,
+        1,
+        [1],
+      ),
+    ).toEqual([
+      { text: "@@ -1,5 +1,5 @@", cssClass: "sb-revision-diff-hunk" },
+      { text: "-old", cssClass: "sb-revision-diff-del" },
+      { text: "+new", cssClass: "sb-revision-diff-add" },
+    ]);
+  });
+
   test("handles a zero-line new range for a deletion hunk", () => {
     expect(parseEditorGutterDiff("@@ -3 +3,0 @@\n-deleted", 3, 3)).toEqual([
       { text: "@@ -3 +3,0 @@", cssClass: "sb-revision-diff-hunk" },
@@ -601,6 +655,7 @@ describe("editor gutter diffs", () => {
       rev,
       startLine: 1,
       endLine: 1,
+      revisionLines: [1],
       revisionStartLine: 1,
       revisionEndLine: 1,
     };
@@ -644,6 +699,7 @@ describe("editor gutter diffs", () => {
       rev,
       startLine: 1,
       endLine: 2,
+      revisionLines: [2, 3],
       revisionStartLine: 2,
       revisionEndLine: 3,
     };

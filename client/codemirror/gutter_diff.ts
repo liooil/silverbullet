@@ -122,21 +122,27 @@ export function openEditorGutterDiff(
   void loadEditorGutterDiff(view, request);
 }
 
-/** Parses and filters unified diff hunks for the selected revision line range. */
+/** Parses a unified diff down to the selected gutter group's changed lines. */
 export function parseEditorGutterDiff(
   diff: string,
   revisionStartLine: number,
   revisionEndLine: number,
+  revisionLines?: readonly number[],
 ): EditorGutterDiffLine[] {
+  const isSelectedLine = revisionLineSelector(
+    revisionStartLine,
+    revisionEndLine,
+    revisionLines,
+  );
   const hunks = parseHunks(diff);
   return hunks.flatMap((hunk) => {
-    const segments = hunk.segments.filter((segment) =>
-      segmentTouchesRange(segment, revisionStartLine, revisionEndLine),
+    const lines = hunk.segments.flatMap((segment) =>
+      selectedSegmentLines(segment, isSelectedLine),
     );
-    if (segments.length === 0) {
+    if (lines.length === 0) {
       return [];
     }
-    return [hunk.header, ...segments.flatMap((segment) => segment.lines)];
+    return [hunk.header, ...lines];
   });
 }
 
@@ -167,7 +173,13 @@ type DiffSegment = {
   /** New-side line range changed by this contiguous diff segment. */
   newStart: number;
   newEnd: number;
-  lines: EditorGutterDiffLine[];
+  lines: DiffSegmentLine[];
+};
+
+type DiffSegmentLine = {
+  diff: EditorGutterDiffLine;
+  kind: "add" | "delete" | "meta";
+  newLine?: number;
 };
 
 function parseHunks(diff: string): DiffHunk[] {
@@ -218,8 +230,13 @@ function appendHunkLine(hunk: DiffHunk, line: string): void {
       };
       hunk.segments.push(segment);
     }
-    segment.lines.push({ text: line, cssClass: diffLineClass(line) });
-    if (line.startsWith("+")) {
+    const isAddition = line.startsWith("+");
+    segment.lines.push({
+      diff: { text: line, cssClass: diffLineClass(line) },
+      kind: isAddition ? "add" : "delete",
+      newLine: isAddition ? hunk.newLine : undefined,
+    });
+    if (isAddition) {
       segment.newEnd = hunk.newLine;
       hunk.newLine += 1;
     }
@@ -231,7 +248,10 @@ function appendHunkLine(hunk: DiffHunk, line: string): void {
   // not consume a line on either side of the diff.
   if (line.startsWith("\\")) {
     const segment = hunk.segments[hunk.segments.length - 1];
-    segment?.lines.push({ text: line, cssClass: diffLineClass(line) });
+    segment?.lines.push({
+      diff: { text: line, cssClass: diffLineClass(line) },
+      kind: "meta",
+    });
   }
 }
 
@@ -242,15 +262,47 @@ function diffLineClass(line: string): string | undefined {
   return undefined;
 }
 
-function segmentTouchesRange(
-  segment: DiffSegment,
+function revisionLineSelector(
   targetStart: number,
   targetEnd: number,
-): boolean {
-  if (segment.newEnd < segment.newStart) {
-    return targetStart <= segment.newStart && segment.newStart <= targetEnd;
+  targetLines?: readonly number[],
+): (line: number) => boolean {
+  if (targetLines) {
+    const selected = new Set(targetLines);
+    return (line) => selected.has(line);
   }
-  return segment.newStart <= targetEnd && targetStart <= segment.newEnd;
+  return (line) => targetStart <= line && line <= targetEnd;
+}
+
+function selectedSegmentLines(
+  segment: DiffSegment,
+  isSelectedLine: (line: number) => boolean,
+): EditorGutterDiffLine[] {
+  const selectedAdditions = segment.lines.some(
+    (line) =>
+      line.kind === "add" &&
+      line.newLine !== undefined &&
+      isSelectedLine(line.newLine),
+  );
+  const selectedDeletion =
+    !selectedAdditions &&
+    segment.newEnd < segment.newStart &&
+    isSelectedLine(segment.newStart);
+
+  if (!selectedAdditions && !selectedDeletion) {
+    return [];
+  }
+
+  return segment.lines
+    .filter((line) => {
+      if (line.kind === "add") {
+        return line.newLine !== undefined && isSelectedLine(line.newLine);
+      }
+      // A replacement's deleted side has no new-side line number. Keep it
+      // with the selected additions so the inline diff remains meaningful.
+      return selectedAdditions || selectedDeletion;
+    })
+    .map((line) => line.diff);
 }
 
 async function loadEditorGutterDiff(
@@ -269,6 +321,7 @@ async function loadEditorGutterDiff(
         diff,
         request.group.revisionStartLine,
         request.group.revisionEndLine,
+        request.group.revisionLines,
       ),
     });
   } catch (error) {

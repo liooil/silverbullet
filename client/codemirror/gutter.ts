@@ -42,7 +42,9 @@ export type EditorGutterGroup = {
   rev?: string;
   startLine: number;
   endLine: number;
-  /** Line range in the committed revision (or the working tree). */
+  /** Exact one-based line numbers in the committed revision (or working tree). */
+  revisionLines: readonly number[];
+  /** Bounding range kept for positioning and range-based fallback consumers. */
   revisionStartLine: number;
   revisionEndLine: number;
 };
@@ -616,21 +618,18 @@ function makeGutterGroup(
 ): EditorGutterGroup {
   const first = markers[0];
   const last = markers[markers.length - 1];
-  let revisionStartLine = Number.MAX_SAFE_INTEGER;
-  let revisionEndLine = 0;
-  for (const marker of markers) {
-    const revisionLine = marker.revisionLine ?? marker.line;
-    revisionStartLine = Math.min(revisionStartLine, revisionLine);
-    revisionEndLine = Math.max(revisionEndLine, revisionLine);
-  }
+  const revisionLines = [
+    ...new Set(markers.map((marker) => marker.revisionLine ?? marker.line)),
+  ];
   return {
     id: `${gutterId}:${first.line}:${first.rev ?? "uncommitted"}`,
     gutterId,
     rev: first.rev,
     startLine: first.line,
     endLine: last.line,
-    revisionStartLine,
-    revisionEndLine,
+    revisionLines,
+    revisionStartLine: Math.min(...revisionLines),
+    revisionEndLine: Math.max(...revisionLines),
   };
 }
 
@@ -663,8 +662,19 @@ function sameGroups(
     first.rev === second.rev &&
     first.startLine === second.startLine &&
     first.endLine === second.endLine &&
+    sameNumberArray(first.revisionLines, second.revisionLines) &&
     first.revisionStartLine === second.revisionStartLine &&
     first.revisionEndLine === second.revisionEndLine
+  );
+}
+
+function sameNumberArray(
+  first: readonly number[],
+  second: readonly number[],
+) {
+  return (
+    first.length === second.length &&
+    first.every((value, index) => value === second[index])
   );
 }
 
