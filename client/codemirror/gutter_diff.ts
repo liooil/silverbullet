@@ -1,3 +1,4 @@
+import { foldedRanges } from "@codemirror/language";
 import {
   type EditorState,
   type Extension,
@@ -5,7 +6,6 @@ import {
   StateField,
   type Transaction,
 } from "@codemirror/state";
-import { foldedRanges } from "@codemirror/language";
 import {
   Decoration,
   type DecorationSet,
@@ -129,16 +129,15 @@ export function parseEditorGutterDiff(
   revisionEndLine: number,
 ): EditorGutterDiffLine[] {
   const hunks = parseHunks(diff);
-  return hunks
-    .filter((hunk) =>
-      hunkTouchesRange(
-        hunk.newStart,
-        hunk.newCount,
-        revisionStartLine,
-        revisionEndLine,
-      ),
-    )
-    .flatMap((hunk) => hunk.lines);
+  return hunks.flatMap((hunk) => {
+    const segments = hunk.segments.filter((segment) =>
+      segmentTouchesRange(segment, revisionStartLine, revisionEndLine),
+    );
+    if (segments.length === 0) {
+      return [];
+    }
+    return [hunk.header, ...segments.flatMap((segment) => segment.lines)];
+  });
 }
 
 /** Keeps a block diff visible when its selected line is inside a folded range. */
@@ -158,8 +157,16 @@ export function editorGutterDiffPosition(
 }
 
 type DiffHunk = {
+  header: EditorGutterDiffLine;
+  segments: DiffSegment[];
+  newLine: number;
+  lastWasContext: boolean;
+};
+
+type DiffSegment = {
+  /** New-side line range changed by this contiguous diff segment. */
   newStart: number;
-  newCount: number;
+  newEnd: number;
   lines: EditorGutterDiffLine[];
 };
 
@@ -172,14 +179,10 @@ function parseHunks(diff: string): DiffHunk[] {
     const match = line.match(HUNK_PATTERN);
     if (match) {
       current = {
-        newStart: Number(match[3]),
-        newCount: Number(match[4] ?? 1),
-        lines: [
-          {
-            text: line,
-            cssClass: "sb-revision-diff-hunk",
-          },
-        ],
+        header: { text: line, cssClass: "sb-revision-diff-hunk" },
+        segments: [],
+        newLine: Number(match[3]),
+        lastWasContext: true,
       };
       hunks.push(current);
       continue;
@@ -190,10 +193,46 @@ function parseHunks(diff: string): DiffHunk[] {
       continue;
     }
     if (current) {
-      current.lines.push({ text: line, cssClass: diffLineClass(line) });
+      appendHunkLine(current, line);
     }
   }
   return hunks;
+}
+
+function appendHunkLine(hunk: DiffHunk, line: string): void {
+  // Unified diff context is the separator between two independently changed
+  // segments. It advances only the new-side line cursor.
+  if (line.startsWith(" ")) {
+    hunk.newLine += 1;
+    hunk.lastWasContext = true;
+    return;
+  }
+
+  if (line.startsWith("+") || line.startsWith("-")) {
+    let segment = hunk.segments[hunk.segments.length - 1];
+    if (!segment || hunk.lastWasContext) {
+      segment = {
+        newStart: hunk.newLine,
+        newEnd: hunk.newLine - 1,
+        lines: [],
+      };
+      hunk.segments.push(segment);
+    }
+    segment.lines.push({ text: line, cssClass: diffLineClass(line) });
+    if (line.startsWith("+")) {
+      segment.newEnd = hunk.newLine;
+      hunk.newLine += 1;
+    }
+    hunk.lastWasContext = false;
+    return;
+  }
+
+  // `\\ No newline at end of file` belongs to the preceding change and does
+  // not consume a line on either side of the diff.
+  if (line.startsWith("\\")) {
+    const segment = hunk.segments[hunk.segments.length - 1];
+    segment?.lines.push({ text: line, cssClass: diffLineClass(line) });
+  }
 }
 
 function diffLineClass(line: string): string | undefined {
@@ -203,17 +242,15 @@ function diffLineClass(line: string): string | undefined {
   return undefined;
 }
 
-function hunkTouchesRange(
-  newStart: number,
-  newCount: number,
+function segmentTouchesRange(
+  segment: DiffSegment,
   targetStart: number,
   targetEnd: number,
 ): boolean {
-  if (newCount === 0) {
-    return targetStart <= newStart && newStart <= targetEnd;
+  if (segment.newEnd < segment.newStart) {
+    return targetStart <= segment.newStart && segment.newStart <= targetEnd;
   }
-  const newEnd = newStart + newCount - 1;
-  return newStart <= targetEnd && targetStart <= newEnd;
+  return segment.newStart <= targetEnd && targetStart <= segment.newEnd;
 }
 
 async function loadEditorGutterDiff(

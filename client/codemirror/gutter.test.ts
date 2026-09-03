@@ -22,8 +22,8 @@ import {
   normalizeEditorGutter,
 } from "./gutter.ts";
 import {
-  editorGutterDiffState,
   editorGutterDiffPosition,
+  editorGutterDiffState,
   openEditorGutterDiff,
   parseEditorGutterDiff,
   setEditorGutterDiffEffect,
@@ -547,29 +547,42 @@ describe("editor gutter diffs", () => {
     );
   });
 
-  test("keeps only hunks whose new-side lines touch the selected group", () => {
+  test("keeps only the changed segment that touches the selected group", () => {
     expect(
       parseEditorGutterDiff(
         [
           "diff --git a/note.md b/note.md",
-          "@@ -1,2 +1,3 @@",
-          " context",
+          "@@ -1,9 +1,9 @@",
+          " context before",
           "-old",
           "+new",
-          "+added",
-          "@@ -12 +13 @@",
+          " context between",
+          " context still between",
           "-far old",
           "+far new",
+          " context after",
         ].join("\n"),
         2,
-        3,
+        2,
       ),
     ).toEqual([
-      { text: "@@ -1,2 +1,3 @@", cssClass: "sb-revision-diff-hunk" },
-      { text: " context", cssClass: undefined },
+      { text: "@@ -1,9 +1,9 @@", cssClass: "sb-revision-diff-hunk" },
       { text: "-old", cssClass: "sb-revision-diff-del" },
       { text: "+new", cssClass: "sb-revision-diff-add" },
-      { text: "+added", cssClass: "sb-revision-diff-add" },
+    ]);
+  });
+
+  test("does not include another changed segment in the same hunk", () => {
+    expect(
+      parseEditorGutterDiff(
+        "@@ -1,9 +1,9 @@\n context before\n-old\n+new\n context between\n context still between\n-far old\n+far new\n context after",
+        5,
+        5,
+      ),
+    ).toEqual([
+      { text: "@@ -1,9 +1,9 @@", cssClass: "sb-revision-diff-hunk" },
+      { text: "-far old", cssClass: "sb-revision-diff-del" },
+      { text: "+far new", cssClass: "sb-revision-diff-add" },
     ]);
   });
 
