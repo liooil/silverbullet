@@ -1,0 +1,389 @@
+import {
+  type EditorState,
+  type Extension,
+  StateEffect,
+  StateField,
+  type Transaction,
+} from "@codemirror/state";
+import { foldedRanges } from "@codemirror/language";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  WidgetType,
+} from "@codemirror/view";
+import { space } from "@silverbulletmd/silverbullet/syscalls";
+import { t } from "../i18n.ts";
+import { openRevisionPreview } from "../navigator/views/revisions.ts";
+import type { EditorGutterGroup } from "./gutter.ts";
+
+const HUNK_PATTERN = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+
+export type EditorGutterDiffLine = {
+  text: string;
+  cssClass?: string;
+};
+
+export type EditorGutterDiffRequest = {
+  id: number;
+  pagePath: string;
+  group: EditorGutterGroup;
+};
+
+export type EditorGutterDiffState = {
+  request?: EditorGutterDiffRequest;
+  status?: "loading" | "ready" | "error";
+  lines: readonly EditorGutterDiffLine[];
+  decorations: DecorationSet;
+};
+
+type EditorGutterDiffAction =
+  | { type: "open"; request: EditorGutterDiffRequest }
+  | {
+      type: "result";
+      requestId: number;
+      lines: readonly EditorGutterDiffLine[];
+    }
+  | { type: "error"; requestId: number };
+
+export const setEditorGutterDiffEffect =
+  StateEffect.define<EditorGutterDiffAction>();
+export const clearEditorGutterDiffEffect = StateEffect.define<void>();
+
+const emptyEditorGutterDiffState = createEditorGutterDiffState();
+
+export const editorGutterDiffState = StateField.define<EditorGutterDiffState>({
+  create: () => emptyEditorGutterDiffState,
+
+  update(value: EditorGutterDiffState, transaction: Transaction) {
+    if (transaction.docChanged) {
+      return emptyEditorGutterDiffState;
+    }
+
+    for (const effect of transaction.effects) {
+      if (effect.is(clearEditorGutterDiffEffect)) {
+        return emptyEditorGutterDiffState;
+      }
+      if (!effect.is(setEditorGutterDiffEffect)) {
+        continue;
+      }
+
+      const action = effect.value;
+      if (action.type === "open") {
+        return createEditorGutterDiffState(
+          transaction.state,
+          action.request,
+          "loading",
+          [],
+        );
+      }
+      if (value.request?.id !== action.requestId) {
+        continue;
+      }
+      return createEditorGutterDiffState(
+        transaction.state,
+        value.request,
+        action.type === "error" ? "error" : "ready",
+        action.type === "error" ? [] : action.lines,
+      );
+    }
+    return value;
+  },
+
+  provide: (field) =>
+    EditorView.decorations.from(field, (value) => value.decorations),
+});
+
+/** The state field itself provides decorations, so this can be composed easily. */
+export const editorGutterDiffExtension: Extension = editorGutterDiffState;
+
+let nextRequestId = 1;
+
+/** Opens or closes the inline diff for a contiguous gutter group. */
+export function openEditorGutterDiff(
+  view: EditorView,
+  pagePath: string,
+  group: EditorGutterGroup,
+): void {
+  const current = view.state.field(editorGutterDiffState);
+  if (current.request?.group.id === group.id) {
+    view.dispatch({ effects: clearEditorGutterDiffEffect.of(undefined) });
+    return;
+  }
+
+  const request: EditorGutterDiffRequest = {
+    id: nextRequestId++,
+    pagePath,
+    group,
+  };
+  view.dispatch({
+    effects: setEditorGutterDiffEffect.of({ type: "open", request }),
+  });
+  void loadEditorGutterDiff(view, request);
+}
+
+/** Parses and filters unified diff hunks for the selected revision line range. */
+export function parseEditorGutterDiff(
+  diff: string,
+  revisionStartLine: number,
+  revisionEndLine: number,
+): EditorGutterDiffLine[] {
+  const hunks = parseHunks(diff);
+  return hunks
+    .filter((hunk) =>
+      hunkTouchesRange(
+        hunk.newStart,
+        hunk.newCount,
+        revisionStartLine,
+        revisionEndLine,
+      ),
+    )
+    .flatMap((hunk) => hunk.lines);
+}
+
+/** Keeps a block diff visible when its selected line is inside a folded range. */
+export function editorGutterDiffPosition(
+  state: EditorState,
+  position: number,
+): number {
+  let visiblePosition = position;
+  const folded = foldedRanges(state).iter();
+  while (folded.value) {
+    if (position >= folded.from && position < folded.to) {
+      visiblePosition = Math.max(visiblePosition, folded.to);
+    }
+    folded.next();
+  }
+  return visiblePosition;
+}
+
+type DiffHunk = {
+  newStart: number;
+  newCount: number;
+  lines: EditorGutterDiffLine[];
+};
+
+function parseHunks(diff: string): DiffHunk[] {
+  const hunks: DiffHunk[] = [];
+  let current: DiffHunk | undefined;
+  const lines = diff.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
+
+  for (const line of lines) {
+    const match = line.match(HUNK_PATTERN);
+    if (match) {
+      current = {
+        newStart: Number(match[3]),
+        newCount: Number(match[4] ?? 1),
+        lines: [
+          {
+            text: line,
+            cssClass: "sb-revision-diff-hunk",
+          },
+        ],
+      };
+      hunks.push(current);
+      continue;
+    }
+
+    if (line.startsWith("diff --git ")) {
+      current = undefined;
+      continue;
+    }
+    if (current) {
+      current.lines.push({ text: line, cssClass: diffLineClass(line) });
+    }
+  }
+  return hunks;
+}
+
+function diffLineClass(line: string): string | undefined {
+  if (line.startsWith("@@")) return "sb-revision-diff-hunk";
+  if (line.startsWith("+")) return "sb-revision-diff-add";
+  if (line.startsWith("-")) return "sb-revision-diff-del";
+  return undefined;
+}
+
+function hunkTouchesRange(
+  newStart: number,
+  newCount: number,
+  targetStart: number,
+  targetEnd: number,
+): boolean {
+  if (newCount === 0) {
+    return targetStart <= newStart && newStart <= targetEnd;
+  }
+  const newEnd = newStart + newCount - 1;
+  return newStart <= targetEnd && targetStart <= newEnd;
+}
+
+async function loadEditorGutterDiff(
+  view: EditorView,
+  request: EditorGutterDiffRequest,
+): Promise<void> {
+  try {
+    const diff = await space.getRevisionDiff(
+      request.pagePath,
+      request.group.rev,
+    );
+    dispatchResult(view, {
+      type: "result",
+      requestId: request.id,
+      lines: parseEditorGutterDiff(
+        diff,
+        request.group.revisionStartLine,
+        request.group.revisionEndLine,
+      ),
+    });
+  } catch (error) {
+    if ((error as { status?: number } | undefined)?.status === 404) {
+      dispatchResult(view, {
+        type: "result",
+        requestId: request.id,
+        lines: [],
+      });
+      return;
+    }
+    dispatchResult(view, { type: "error", requestId: request.id });
+  }
+}
+
+function dispatchResult(
+  view: EditorView,
+  action: Extract<EditorGutterDiffAction, { type: "result" | "error" }>,
+): void {
+  try {
+    view.dispatch({ effects: setEditorGutterDiffEffect.of(action) });
+  } catch {
+    // A navigation can destroy the view while the request is in flight.
+  }
+}
+
+function createEditorGutterDiffState(
+  state?: EditorState,
+  request?: EditorGutterDiffRequest,
+  status?: "loading" | "ready" | "error",
+  lines: readonly EditorGutterDiffLine[] = [],
+): EditorGutterDiffState {
+  if (!state || !request || !status) {
+    return {
+      lines: [],
+      decorations: Decoration.none,
+    };
+  }
+
+  const endLine = Math.max(1, Math.min(request.group.endLine, state.doc.lines));
+  const position = editorGutterDiffPosition(state, state.doc.line(endLine).to);
+  const widget = new EditorGutterDiffWidget({ request, status, lines });
+  return {
+    request,
+    status,
+    lines,
+    decorations: Decoration.set([
+      Decoration.widget({ widget, block: true, side: 1 }).range(position),
+    ]),
+  };
+}
+
+type EditorGutterDiffWidgetData = {
+  request: EditorGutterDiffRequest;
+  status: "loading" | "ready" | "error";
+  lines: readonly EditorGutterDiffLine[];
+};
+
+class EditorGutterDiffWidget extends WidgetType {
+  constructor(readonly data: EditorGutterDiffWidgetData) {
+    super();
+  }
+
+  override eq(other: WidgetType): boolean {
+    if (!(other instanceof EditorGutterDiffWidget)) return false;
+    return (
+      this.data.request.id === other.data.request.id &&
+      this.data.status === other.data.status &&
+      sameDiffLines(this.data.lines, other.data.lines)
+    );
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const root = document.createElement("div");
+    root.className = "sb-editor-gutter-diff";
+    root.dataset.status = this.data.status;
+
+    const header = root.appendChild(document.createElement("div"));
+    header.className = "sb-editor-gutter-diff-header";
+
+    const label = header.appendChild(document.createElement("span"));
+    label.className = "sb-editor-gutter-diff-label";
+    label.textContent = this.data.request.group.rev
+      ? this.data.request.group.rev.slice(0, 8)
+      : t("Uncommitted changes");
+
+    const actions = header.appendChild(document.createElement("span"));
+    actions.className = "sb-editor-gutter-diff-actions";
+    const preview = actions.appendChild(document.createElement("button"));
+    preview.type = "button";
+    preview.className = "sb-editor-gutter-diff-action";
+    preview.textContent = t(
+      this.data.request.group.rev ? "View commit" : "View changes",
+    );
+    preview.addEventListener("click", (event) => {
+      stopEditorGutterDiffEvent(event);
+      void openRevisionPreview(
+        this.data.request.pagePath,
+        this.data.request.group.rev,
+        true,
+      ).catch((error) =>
+        console.error("Could not open gutter revision", error),
+      );
+    });
+
+    const close = actions.appendChild(document.createElement("button"));
+    close.type = "button";
+    close.className = "sb-editor-gutter-diff-action";
+    close.textContent = t("Close");
+    close.addEventListener("click", (event) => {
+      stopEditorGutterDiffEvent(event);
+      view.dispatch({ effects: clearEditorGutterDiffEffect.of(undefined) });
+    });
+
+    const body = root.appendChild(document.createElement("div"));
+    body.className = "sb-editor-gutter-diff-body";
+    if (this.data.status === "loading") {
+      body.textContent = t("Loading…");
+    } else if (this.data.status === "error") {
+      body.textContent = t("Could not load line diff.");
+    } else if (this.data.lines.length === 0) {
+      body.textContent = t("No changes touch this line.");
+    } else {
+      for (const line of this.data.lines) {
+        const lineElement = body.appendChild(document.createElement("div"));
+        if (line.cssClass) lineElement.className = line.cssClass;
+        lineElement.textContent = line.text;
+      }
+    }
+    return root;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+function sameDiffLines(
+  first: readonly EditorGutterDiffLine[],
+  second: readonly EditorGutterDiffLine[],
+): boolean {
+  return (
+    first.length === second.length &&
+    first.every(
+      (line, index) =>
+        line.text === second[index].text &&
+        line.cssClass === second[index].cssClass,
+    )
+  );
+}
+
+function stopEditorGutterDiffEvent(event: Event): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
