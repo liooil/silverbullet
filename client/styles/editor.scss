@@ -149,12 +149,14 @@ $comment-border: 1px;
 
     .cm-gutterElement {
       display: flex;
-      align-items: flex-start;
+      align-items: stretch;
       overflow: visible;
     }
 
     .sb-editor-gutter-line {
       display: flex;
+      align-self: stretch;
+      height: 100%;
       min-height: 100%;
     }
 
@@ -164,6 +166,7 @@ $comment-border: 1px;
       flex: 0 0 auto;
       overflow: hidden;
       padding: 0 0.35em;
+      align-self: stretch;
       text-align: right;
       text-overflow: ellipsis;
       white-space: nowrap;
