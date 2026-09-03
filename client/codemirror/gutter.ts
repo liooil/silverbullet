@@ -668,10 +668,7 @@ function sameGroups(
   );
 }
 
-function sameNumberArray(
-  first: readonly number[],
-  second: readonly number[],
-) {
+function sameNumberArray(first: readonly number[], second: readonly number[]) {
   return (
     first.length === second.length &&
     first.every((value, index) => value === second[index])
