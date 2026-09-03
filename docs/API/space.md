@@ -73,9 +73,10 @@ Reads the text of a file as it was at a given revision.
 
 ## space.getRevisionDiff
 
-`space.getRevisionDiff(path, rev)`
+`space.getRevisionDiff(path, rev?)`
 
-Reads a unified diff of a revision's own change (vs its parent).
+Reads a unified diff of a revision's own change (vs its parent). When `rev` is
+omitted, reads the uncommitted change in the working tree.
 
 ## space.getSpaceLog
 
@@ -189,4 +190,3 @@ Writes an arbitrary binary file and returns its metadata.
 
 Writes Markdown text to a page and returns its metadata.
 <!--/lua-->
-

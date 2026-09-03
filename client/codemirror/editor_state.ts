@@ -60,6 +60,7 @@ import {
   frontmatterFoldPlaceholderDOM,
   prepareFrontmatterFoldPlaceholder,
 } from "./frontmatter_folding.ts";
+import { editorGutterExtension } from "./gutter.ts";
 
 // Annotation marking a transaction whose changes came from outside the
 // editor's edit stream (e.g. a page re-fetch from storage), so the
@@ -137,6 +138,10 @@ export function createEditorState(
       // Vim mode compartment — starts empty, loaded async if needed
       client.vimCompartment.of([]),
       readOnlyExtensions,
+      editorGutterExtension(
+        client.currentPath(),
+        client.getEditorGutters(pageName),
+      ),
 
       // The uber markdown mode (in a compartment so it can be reconfigured on reload)
       markdownLanguageExtension,
@@ -312,6 +317,8 @@ export function createEditorState(
               }
             }
             if (update.docChanged) {
+              client.invalidateEditorGutters(pageName);
+
               // Skip saving if the change came from outside the editor (e.g. storage reload)
               if (
                 update.transactions.some((t) => t.annotation(externalUpdate))
