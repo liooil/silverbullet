@@ -78,6 +78,8 @@ export type EditorGutterState = {
   gutters: readonly NamedEditorGutter[];
   activeColumns: readonly GutterColumn[];
   markers: RangeSet<EditorGutterLineMarker>;
+  /** True while the displayed markers await a refresh for the new document. */
+  stale: boolean;
 };
 
 export { setEditorGuttersEffect } from "./gutter_effects.ts";
@@ -86,6 +88,7 @@ const emptyEditorGutterState: EditorGutterState = {
   gutters: [],
   activeColumns: [],
   markers: RangeSet.empty,
+  stale: false,
 };
 
 export const editorGutterState = StateField.define<EditorGutterState>({
@@ -93,22 +96,33 @@ export const editorGutterState = StateField.define<EditorGutterState>({
 
   update(value: EditorGutterState, transaction: Transaction) {
     let gutters = value.gutters;
+    let hasGutterUpdate = false;
     for (const effect of transaction.effects) {
       if (effect.is(setEditorGuttersEffect)) {
         gutters = effect.value;
+        hasGutterUpdate = true;
       }
     }
 
-    // Line numbers are supplied by an external provider. Once the document
-    // changes, retaining them would make them point at unrelated text.
-    if (transaction.docChanged) {
-      gutters = [];
+    // Providers usually calculate annotations asynchronously after an edit.
+    // Keep the previous render in place while they do that. RangeSet.map is
+    // cheap and keeps markers attached to the document as it changes, so the
+    // gutter doesn't flash empty on every keystroke.
+    if (transaction.docChanged && !hasGutterUpdate) {
+      return {
+        ...value,
+        markers: value.markers.map(transaction.changes),
+        stale: value.markers.size > 0,
+      };
     }
 
-    if (gutters === value.gutters) {
+    if (!hasGutterUpdate && gutters === value.gutters) {
       return value;
     }
-    return buildEditorGutterState(transaction.state, gutters);
+    return {
+      ...buildEditorGutterState(transaction.state, gutters),
+      stale: false,
+    };
   },
 });
 
@@ -317,6 +331,11 @@ export function handleEditorGutterClick(
   event: Event,
 ): boolean {
   if (!pagePath || !pagePath.toLowerCase().endsWith(".md")) {
+    return false;
+  }
+  // The displayed cells are intentionally kept during an async refresh, but
+  // their line metadata may no longer describe the current document.
+  if (view.state.field(editorGutterState).stale) {
     return false;
   }
   if (
@@ -609,6 +628,7 @@ function buildEditorGutterState(
     gutters,
     activeColumns,
     markers: builder.finish(),
+    stale: false,
   };
 }
 

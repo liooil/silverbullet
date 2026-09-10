@@ -59,8 +59,8 @@ export function getText(): Promise<string> {
  * Markers use one-based line numbers. A Git marker can provide `rev` and the
  * corresponding one-based `revisionLine`; adjacent markers for the same
  * revision are grouped and can open an inline diff. The core renders markers
- * before the editor content and drops them automatically when the document
- * changes.
+ * before the editor content and keeps the last render visible, mapped through
+ * document changes, until the provider publishes a refresh.
  */
 export function setGutter(id: string, gutter: EditorGutter): Promise<void> {
   return syscall("editor.setGutter", id, gutter);

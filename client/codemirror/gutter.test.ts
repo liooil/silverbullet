@@ -117,16 +117,26 @@ describe("editor gutter state", () => {
         cells: [{ text: "carol", title: undefined }],
       },
     ]);
+    expect(next.field(editorGutterState).stale).toBe(false);
   });
 
-  test("drops line annotations when the document changes", () => {
+  test("keeps line annotations visible while the provider refreshes", () => {
     const state = stateWithGutters();
     const next = state.update({
-      changes: { from: 0, insert: "new\n" },
+      changes: { from: 4, insert: "new\n" },
     }).state;
 
-    expect(next.field(editorGutterState).gutters).toEqual([]);
-    expect(rows(next)).toEqual([]);
+    expect(next.field(editorGutterState).gutters).toEqual(
+      state.field(editorGutterState).gutters,
+    );
+    expect(next.field(editorGutterState).stale).toBe(true);
+    expect(rows(next)).toEqual([
+      {
+        from: 0,
+        cells: [{ text: "alice", title: "alice - 2026-09-01" }],
+      },
+      { from: 12, cells: [{ text: "bob", title: undefined }] },
+    ]);
   });
 
   test("ignores markers outside the current document", () => {
@@ -450,6 +460,24 @@ describe("editor gutter clicks", () => {
       rev,
     });
     expect(openRevisionPreview).not.toHaveBeenCalled();
+  });
+
+  test("does not use stale line metadata while the provider refreshes", () => {
+    const state = stateWithGutters([
+      { id: "dirty", markers: [{ line: 1, text: "!" }] },
+    ]).update({ changes: { from: 0, insert: "new\n" } }).state;
+    const target = {
+      closest: () => ({ dataset: { gutterId: "dirty" } }),
+    };
+
+    expect(
+      handleEditorGutterClick(
+        "note.md",
+        { state, dispatch: vi.fn() } as never,
+        { from: 0 } as never,
+        { target, button: 0 } as never,
+      ),
+    ).toBe(false);
   });
 
   test("opens an inline diff request for an uncommitted marker", () => {
