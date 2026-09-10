@@ -415,8 +415,9 @@ Returns the full text of the currently open page or document.
 `editor.setGutter(id, gutter)`
 
 Replaces a plug-owned line gutter in the page editor. Markers use one-based
-line numbers and are rendered before the editor content. The gutter is cleared
-when the document changes, so a provider should refresh it after edits.
+line numbers and are rendered before the editor content. The last render stays
+visible and follows document changes until a provider refreshes it, so a
+provider should still refresh it after edits.
 
 **Parameters:**
 

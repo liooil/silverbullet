@@ -705,7 +705,7 @@ export class Client {
     }
   }
 
-  /** Clears line annotations while a provider refreshes them for new text. */
+  /** Drops cached provider data while a provider refreshes it for new text. */
   invalidateEditorGutters(page: string): void {
     this.editorGutterStore.clearPage(page);
   }
