@@ -68,7 +68,7 @@ export function UserList({
   return (
     <div>
       <header class="sb-management-heading">
-        <h1>Users</h1>
+        <h1>{t("Users")}</h1>
       </header>
       <SaveConfirmation scope="users" />
       {error && <Alert variant="error">{error}</Alert>}
@@ -80,7 +80,7 @@ export function UserList({
             <tr>
               <th>{t("Name")}</th>
               <th>{t("Role")}</th>
-              <th>Last login</th>
+              <th>{t("Last login")}</th>
               {/* Actions column; the header stays empty. */}
               <th></th>
             </tr>
@@ -98,9 +98,9 @@ export function UserList({
                       </a>{" "}
                       {name === currentUsername && <Badge>{t("you")}</Badge>}
                       {user.loginMethod === "sso" && <Badge>SSO</Badge>}
-                      {user.disabled && <Badge>disabled</Badge>}
+                      {user.disabled && <Badge>{t("disabled")}</Badge>}
                     </td>
-                    <td>{user.admin ? "admin" : "user"}</td>
+                    <td>{user.admin ? t("admin") : t("user")}</td>
                     <td>
                       {user.lastLogin ? (
                         <time dateTime={user.lastLogin}>
@@ -109,7 +109,7 @@ export function UserList({
                             .replace("T", " ")}
                         </time>
                       ) : (
-                        "No login recorded"
+                        t("No login recorded")
                       )}
                     </td>
                     <td>
@@ -117,8 +117,11 @@ export function UserList({
                         variant="icon"
                         class="sb-user-edit"
                         href={href}
-                        aria-label={`Settings for ${name}`}
-                        title={`Settings for ${name}`}
+                        aria-label={t("Settings for {name}").replace(
+                          "{name}",
+                          name,
+                        )}
+                        title={t("Settings for {name}").replace("{name}", name)}
                       >
                         <SlidersIcon size={18} aria-hidden="true" />
                       </ButtonLink>
@@ -208,7 +211,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
           loginMethod === "sso" ? email : "",
         )
           .then(() => {
-            notify("User created.");
+            notify(t("User created."));
             navigate(
               dashboardUrl(`/users/${encodeURIComponent(username.trim())}`),
             );
@@ -222,7 +225,7 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
       <h1>{t("Create user")}</h1>
       <SaveConfirmation scope="users" />
       {error && <Alert variant="error">{error}</Alert>}
-      <label for="new-user-login-method">Login method</label>
+      <label for="new-user-login-method">{t("Login method")}</label>
       <Select
         id="new-user-login-method"
         value={loginMethod}
@@ -234,13 +237,15 @@ export function NewUser({ onUnauthorized }: { onUnauthorized: () => void }) {
           }
         }}
       >
-        <option value="local">Local</option>
+        <option value="local">{t("Local")}</option>
         <option value="sso" disabled={!provider}>
           SSO{provider?.buttonLabel ? ` (${provider.buttonLabel})` : ""}
         </option>
       </Select>
       {!provider && authentication && (
-        <p class="sb-help-text">Enable an SSO provider to add SSO users.</p>
+        <p class="sb-help-text">
+          {t("Enable an SSO provider to add SSO users.")}
+        </p>
       )}
       {loginMethod === "sso" && emailField}
       <label for="new-user-username">{t("Username")}</label>
@@ -318,8 +323,8 @@ export function UserDetail({
   const [busy, setBusy] = useState(false);
   const sections = {
     profile: t("Profile"),
-    account: "Account & access",
-    security: "Security",
+    account: t("Account & access"),
+    security: t("Security"),
     tokens: t("API tokens"),
   };
   const requestedSection = new URLSearchParams(location.search).get("section");
@@ -390,7 +395,7 @@ export function UserDetail({
             <span class="sb-badge-group">
               {isSelf && <Badge>{t("you")}</Badge>}
               {user.loginMethod === "sso" && <Badge>SSO</Badge>}
-              {user.disabled && <Badge>disabled</Badge>}
+              {user.disabled && <Badge>{t("disabled")}</Badge>}
             </span>
           </h1>
         </div>
@@ -398,7 +403,7 @@ export function UserDetail({
       <div class="sb-settings-layout">
         <SectionNav
           horizontal
-          label="User settings"
+          label={t("User settings")}
           active={section}
           items={Object.entries(sections).map(([id, label]) => ({
             id,
@@ -412,28 +417,31 @@ export function UserDetail({
           {error && <Alert variant="error">{error}</Alert>}
           <fieldset class="sb-settings-fields" disabled={busy}>
             <section hidden={section !== "account"}>
-              <h2>Account</h2>
+              <h2>{t("Account")}</h2>
               <p>
-                Login method: {user.loginMethod === "sso" ? "SSO" : "Local"}
+                {t("Login method:")}{" "}
+                {user.loginMethod === "sso" ? "SSO" : t("Local")}
                 {user.loginMethod === "sso" &&
                   ` · ${
                     user.disabled
-                      ? "Disabled"
+                      ? t("Disabled")
                       : user.sso?.identity
-                        ? "Connected"
-                        : "Awaiting first sign-in"
+                        ? t("Connected")
+                        : t("Awaiting first sign-in")
                   }`}
               </p>
               {user.sso && (
                 <>
-                  <p>Expected email: {user.sso.expectedEmail}</p>
+                  <p>
+                    {t("Expected email:")} {user.sso.expectedEmail}
+                  </p>
                   {user.sso.identity && (
                     <details>
-                      <summary>External identity</summary>
+                      <summary>{t("External identity")}</summary>
                       <dl>
-                        <dt>Issuer</dt>
+                        <dt>{t("Issuer")}</dt>
                         <dd>{user.sso.identity.issuer}</dd>
-                        <dt>Subject</dt>
+                        <dt>{t("Subject")}</dt>
                         <dd>{user.sso.identity.subject}</dd>
                       </dl>
                     </details>
@@ -450,11 +458,11 @@ export function UserDetail({
                         await setUserDisabled(username, disabled);
                         await reload();
                       },
-                      disabled ? "Account disabled." : "Account enabled.",
+                      disabled ? t("Account disabled.") : t("Account enabled."),
                     );
                   }}
                 />{" "}
-                Disabled
+                {t("Disabled")}
               </label>
             </section>
             <section hidden={section !== "account"}>
@@ -468,7 +476,9 @@ export function UserDetail({
                       isSelf &&
                       !admin &&
                       !confirm(
-                        `Remove admin rights from your own account "${username}"? Your session will lose admin access immediately.`,
+                        t(
+                          'Remove admin rights from your own account "{username}"? Your session will lose admin access immediately.',
+                        ).replace("{username}", username),
                       )
                     ) {
                       event.currentTarget.checked = true;
@@ -478,7 +488,7 @@ export function UserDetail({
                       await setUserAdmin(username, admin);
                       if (isSelf && !admin) location.assign("/");
                       else await reload();
-                    }, "Account role updated.");
+                    }, t("Account role updated."));
                   }}
                 />{" "}
                 {t("Administrator")}
@@ -491,7 +501,7 @@ export function UserDetail({
                   void run(async () => {
                     await setUserProfile(username, fullName, email);
                     await reload(true);
-                  }, "Profile saved.");
+                  }, t("Profile saved."));
                 }}
               >
                 <label for="user-detail-full-name">{t("Full name")}</label>
@@ -541,7 +551,7 @@ export function UserDetail({
                         await setUserPassword(username, password);
                         setPassword("");
                         if (isSelf) location.assign(loginUrlForUser(username));
-                      }, "Password updated.")
+                      }, t("Password updated."))
                     }
                   >
                     {t("Set password")}
@@ -566,7 +576,9 @@ export function UserDetail({
                         onClick={() => {
                           if (
                             !confirm(
-                              `Revoke token "${name}" for "${username}"?`,
+                              t('Revoke token "{token}" for "{username}"?')
+                                .replace("{token}", name)
+                                .replace("{username}", username),
                             )
                           ) {
                             return;
@@ -574,7 +586,7 @@ export function UserDetail({
                           void run(async () => {
                             await deleteToken(username, name);
                             await reload();
-                          }, "API token revoked.");
+                          }, t("API token revoked."));
                         }}
                       >
                         {t("Revoke")}
@@ -599,7 +611,7 @@ export function UserDetail({
                       setShownToken(await createToken(username, name));
                       setTokenName("");
                       await reload();
-                    }, "API token created.");
+                    }, t("API token created."));
                   }}
                 >
                   {t("Create token")}
@@ -622,21 +634,25 @@ export function UserDetail({
               )}
             </section>
             <section hidden={section !== "security"}>
-              <h2>Sessions</h2>
+              <h2>{t("Sessions")}</h2>
               <Button
                 onClick={() => {
                   const message = isSelf
-                    ? `Sign out everywhere for your own account "${username}"? You will be logged out immediately.`
-                    : `Sign out every browser session and connected app for "${username}"?`;
+                    ? t(
+                        'Sign out everywhere for your own account "{username}"? You will be logged out immediately.',
+                      ).replace("{username}", username)
+                    : t(
+                        'Sign out every browser session and connected app for "{username}"?',
+                      ).replace("{username}", username);
                   if (!confirm(message)) return;
                   void run(async () => {
                     await signOutEverywhere(username);
                     if (isSelf) location.assign("/");
                     else await reload();
-                  }, "All sessions signed out.");
+                  }, t("All sessions signed out."));
                 }}
               >
-                Sign out everywhere
+                {t("Sign out everywhere")}
               </Button>
             </section>
             <div class="sb-danger-zone" hidden={section !== "account"}>
@@ -644,12 +660,17 @@ export function UserDetail({
                 variant="danger"
                 onClick={() => {
                   const message = isSelf
-                    ? `Delete your own account "${username}"? You will be logged out immediately.`
-                    : `Delete user "${username}"?`;
+                    ? t(
+                        'Delete your own account "{username}"? You will be logged out immediately.',
+                      ).replace("{username}", username)
+                    : t('Delete user "{username}"?').replace(
+                        "{username}",
+                        username,
+                      );
                   if (!confirm(message)) return;
                   void run(async () => {
                     await deleteUser(username);
-                    if (!isSelf) notify("User deleted.");
+                    if (!isSelf) notify(t("User deleted."));
                     // Deleting your own account ends the session, so that one has
                     // to be a real navigation out of the app.
                     if (isSelf) location.assign("/");

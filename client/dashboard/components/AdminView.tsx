@@ -1,4 +1,5 @@
 import { SectionNav } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../i18n.ts";
 import { ADMIN_SECTIONS, type AdminSection, dashboardUrl } from "../routes.ts";
 import { useNavigate } from "../navigation.ts";
 import { ServerSettingsView } from "./ServerSettingsView.tsx";
@@ -19,17 +20,17 @@ export function AdminView({
     <main class="sb-space-settings">
       <header class="sb-settings-heading">
         <div>
-          <h1>Admin</h1>
+          <h1>{t("Admin")}</h1>
         </div>
       </header>
       <div class="sb-settings-layout sb-management-server-settings">
         <SectionNav
           horizontal
-          label="Admin settings"
+          label={t("Admin settings")}
           active={section}
           items={Object.entries(ADMIN_SECTIONS).map(([id, label]) => ({
             id,
-            label,
+            label: t(label),
             href: sectionUrl(id),
           }))}
           onSelect={(id) => navigate(sectionUrl(id))}

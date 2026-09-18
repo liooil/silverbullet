@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { renderToText } from "@silverbulletmd/silverbullet/lib/tree";
 import { CopyIcon } from "./chrome_icons.tsx";
+import { t } from "../../../i18n.ts";
 import type { Client } from "../../../client.ts";
 import { parseHtmlString } from "../../../codemirror/lua_widget.ts";
 import {
@@ -143,8 +144,8 @@ export function CopyMarkdownButton({
       type="button"
       className="sb-nav-copy"
       data-button="copy"
-      title="Copy"
-      aria-label="Copy markdown"
+      title={t("Copy")}
+      aria-label={t("Copy markdown")}
       onClick={(e) => {
         e.stopPropagation();
         client.clientSystem

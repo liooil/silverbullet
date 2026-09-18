@@ -1,5 +1,6 @@
 import { Alert, Button } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { adminApi, formatApiError } from "../api.ts";
 import { SaveConfirmation, useNotification } from "../notifications.tsx";
 import { dashboardUrl } from "../routes.ts";
@@ -36,7 +37,7 @@ export function AuthenticationView({
     notify("");
     try {
       await adminApi("POST", "authentication/disable");
-      notify("SSO disabled.");
+      notify(t("SSO disabled."));
       setConfirmDisable(false);
       await reload();
     } catch (error: any) {
@@ -50,8 +51,9 @@ export function AuthenticationView({
   if (globalThis.isSecureContext === false) {
     return (
       <Alert variant="info">
-        SSO requires HTTPS or localhost. Sign in with a local username and
-        password when using HTTP.
+        {t(
+          "SSO requires HTTPS or localhost. Sign in with a local username and password when using HTTP.",
+        )}
       </Alert>
     );
   }
@@ -60,7 +62,7 @@ export function AuthenticationView({
     <div>
       <SaveConfirmation scope="authentication" />
       {error && <Alert variant="error">{error}</Alert>}
-      {!status && !error && <p>Loading…</p>}
+      {!status && !error && <p>{t("Loading…")}</p>}
       {status &&
         (editing ? (
           <OidcWizard
@@ -71,7 +73,7 @@ export function AuthenticationView({
               void reload();
             }}
             onDone={() => {
-              notify("SSO enabled.");
+              notify(t("SSO enabled."));
               setEditing(false);
               void reload();
             }}
@@ -79,48 +81,53 @@ export function AuthenticationView({
         ) : (
           <>
             <p>
-              <b>{status.enabled ? "SSO is enabled." : "SSO is disabled."}</b>
+              <b>
+                {status.enabled ? t("SSO is enabled.") : t("SSO is disabled.")}
+              </b>
             </p>
             <p>
-              Local accounts can always sign in with a username and password.
+              {t(
+                "Local accounts can always sign in with a username and password.",
+              )}
             </p>
             {status.active && (
               <dl>
-                <dt>Provider</dt>
+                <dt>{t("Provider")}</dt>
                 <dd>{status.active.buttonLabel}</dd>
-                <dt>Issuer</dt>
+                <dt>{t("Issuer")}</dt>
                 <dd>{status.active.issuer}</dd>
-                <dt>Central login</dt>
+                <dt>{t("Central login")}</dt>
                 <dd>{status.active.centralOrigin}</dd>
               </dl>
             )}
             {status.draft && (
               <p>
-                A saved provider configuration is{" "}
-                {status.tested
-                  ? "ready for review"
-                  : "awaiting a successful sign-in test"}
-                .
+                {t("A saved provider configuration is {state}.").replace(
+                  "{state}",
+                  status.tested
+                    ? t("ready for review")
+                    : t("awaiting a successful sign-in test"),
+                )}
               </p>
             )}
             <div class="row">
               <Button variant="primary" onClick={() => setEditing(true)}>
                 {status.active
-                  ? "Edit"
+                  ? t("Edit")
                   : status.draft
-                    ? "Continue setup"
-                    : "Set up SSO"}
+                    ? t("Continue setup")
+                    : t("Set up SSO")}
               </Button>
               {status.enabled && (
                 <>
                   <a class="sb-button" href={dashboardUrl("/users/new")}>
-                    Add SSO user
+                    {t("Add SSO user")}
                   </a>
                   <Button
                     variant="danger"
                     onClick={() => setConfirmDisable(true)}
                   >
-                    Disable SSO
+                    {t("Disable SSO")}
                   </Button>
                 </>
               )}
@@ -128,8 +135,9 @@ export function AuthenticationView({
             {confirmDisable && (
               <div>
                 <p>
-                  Disable SSO and revoke its browser sessions? Local accounts
-                  remain available.
+                  {t(
+                    "Disable SSO and revoke its browser sessions? Local accounts remain available.",
+                  )}
                 </p>
                 <div class="row">
                   <Button
@@ -139,13 +147,13 @@ export function AuthenticationView({
                       void disable();
                     }}
                   >
-                    Confirm disable
+                    {t("Confirm disable")}
                   </Button>
                   <Button
                     disabled={busy}
                     onClick={() => setConfirmDisable(false)}
                   >
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                 </div>
               </div>

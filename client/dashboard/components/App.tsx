@@ -106,7 +106,7 @@ export function App() {
   const [logoutError, setLogoutError] = useState("");
   const [canForceLogout, setCanForceLogout] = useState(false);
   async function logOut(force = false) {
-    if (force && !window.confirm(forceLogoutWarning)) return;
+    if (force && !window.confirm(t(forceLogoutWarning))) return;
     if (!canNavigate(dashboardUrl("/login"))) return;
     const previous = auth;
     setAuth({ phase: "loading" });
@@ -117,7 +117,7 @@ export function App() {
     } catch (error) {
       setAuth(previous);
       setLogoutError(
-        error instanceof Error ? error.message : "Could not log out",
+        error instanceof Error ? error.message : t("Could not log out"),
       );
       setCanForceLogout(error instanceof LogoutSyncError);
     }
@@ -219,11 +219,14 @@ export function App() {
               {canForceLogout && (
                 <>
                   <p>
-                    Synchronization did not finish. Retry logout, or force
-                    logout to discard unsynchronized edits.
+                    {t(
+                      "Synchronization did not finish. Retry logout, or force logout to discard unsynchronized edits.",
+                    )}
                   </p>
-                  <Button onClick={() => logOut()}>Retry logout</Button>
-                  <Button onClick={() => logOut(true)}>Force logout</Button>
+                  <Button onClick={() => logOut()}>{t("Retry logout")}</Button>
+                  <Button onClick={() => logOut(true)}>
+                    {t("Force logout")}
+                  </Button>
                 </>
               )}
             </Alert>
@@ -257,14 +260,14 @@ export function App() {
                 : []),
               {
                 id: "profile",
-                label: "Profile",
+                label: t("Profile"),
                 href: dashboardUrl("/profile"),
               },
               ...(auth.admin
                 ? [
                     {
                       id: "admin",
-                      label: "Admin",
+                      label: t("Admin"),
                       href: dashboardUrl("/admin"),
                     },
                   ]

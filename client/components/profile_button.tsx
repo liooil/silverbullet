@@ -52,7 +52,7 @@ export function ProfileAvatar(
 /** The filter box's `label`, i.e. the mobile menu's only "who am I" header. */
 export function profileMenuLabel(profile: ProfileState): string {
   if (profile.status !== "signed-in") {
-    return "Not signed in";
+    return t("Not signed in");
   }
   return profile.fullName
     ? `${profile.fullName} (${profile.username})`
@@ -65,7 +65,7 @@ export function profileMenuHeader(profile: ProfileState): {
   subtitle?: string;
 } {
   if (profile.status !== "signed-in") {
-    return { title: "Not signed in" };
+    return { title: t("Not signed in") };
   }
   return profile.fullName
     ? { title: profile.fullName, subtitle: profile.username }
@@ -108,7 +108,7 @@ export function editorProfileMenuItems(
     logOut: async () => {
       const { logout } = await dashboardSessionRoutes();
       const force = async () => {
-        if (!window.confirm(forceLogoutWarning)) return;
+        if (!window.confirm(t(forceLogoutWarning))) return;
         try {
           await logoutBrowserSession(
             () => saveCurrentEditor(client),
@@ -117,7 +117,7 @@ export function editorProfileMenuItems(
           );
         } catch (error) {
           client.ui.flashNotification(
-            error instanceof Error ? error.message : "Could not log out",
+            error instanceof Error ? error.message : t("Could not log out"),
             "error",
           );
         }
@@ -130,10 +130,13 @@ export function editorProfileMenuItems(
         );
       } catch (error) {
         client.ui.flashNotification(
-          error instanceof Error ? error.message : "Could not log out",
+          error instanceof Error ? error.message : t("Could not log out"),
           "error",
           error instanceof LogoutSyncError
-            ? { timeout: 0, actions: [{ name: "Force logout", run: force }] }
+            ? {
+                timeout: 0,
+                actions: [{ name: t("Force logout"), run: force }],
+              }
             : undefined,
         );
       }

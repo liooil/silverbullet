@@ -70,7 +70,9 @@ export function ListView({
 
   if (rows.length === 0) {
     return showEmpty ? (
-      <div className="sb-nav-empty">{emptyText ?? t("No results")}</div>
+      <div className="sb-nav-empty">
+        {emptyText ? t(emptyText) : t("No results")}
+      </div>
     ) : null;
   }
 

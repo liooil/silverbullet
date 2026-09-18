@@ -8,6 +8,7 @@ import {
   readLogoutState,
 } from "./logout_state.ts";
 import type { Client } from "./client.ts";
+import { t } from "./i18n.ts";
 import { servicePath } from "./service_base.ts";
 
 export const signedOutUrl = servicePath("/.dashboard/login?signedOut=true");
@@ -103,14 +104,14 @@ export class LogoutParticipant {
       if (this.preserved) {
         port?.postMessage({
           ok: false,
-          error: "This editor is open for recovery after sign-out.",
+          error: t("This editor is open for recovery after sign-out."),
         });
         return;
       }
       if (this.attempt && this.attempt.id !== message.id) {
         port?.postMessage({
           ok: false,
-          error: "Another logout is already in progress.",
+          error: t("Another logout is already in progress."),
         });
         return;
       }
@@ -304,7 +305,7 @@ export async function logoutBrowserSession(
         );
       } catch (error) {
         throw new LogoutSyncError(
-          error instanceof Error ? error.message : "Could not save edits.",
+          error instanceof Error ? error.message : t("Could not save edits."),
         );
       }
     }

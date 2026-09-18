@@ -7,6 +7,7 @@ import {
   Select,
 } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { adminApi, formatApiError } from "../api.ts";
 import { serviceBase } from "../../service_base.ts";
 
@@ -67,7 +68,7 @@ export function OidcWizard({
       issuer: "https://accounts.google.com",
       centralOrigin: location.origin,
       clientId: "",
-      buttonLabel: "Sign in with Google",
+      buttonLabel: t("Sign in with Google"),
       workspaceDomain: "",
     }),
     ...(status.primaryUrl ? { centralOrigin: status.primaryUrl } : {}),
@@ -149,7 +150,7 @@ export function OidcWizard({
       if (Date.now() > deadline) {
         setResult({
           status: "error",
-          error: "The test expired. Start a new sign-in test.",
+          error: t("The test expired. Start a new sign-in test."),
         });
         setTestId(undefined);
         return;
@@ -250,10 +251,11 @@ export function OidcWizard({
 
   return (
     <div>
-      <h2>Connect a sign-in provider</h2>
+      <h2>{t("Connect a sign-in provider")}</h2>
       <p>
-        Local accounts remain available. SSO accounts must be added by an
-        administrator.
+        {t(
+          "Local accounts remain available. SSO accounts must be added by an administrator.",
+        )}
       </p>
       {error && <Alert variant="error">{error}</Alert>}
       <form
@@ -263,7 +265,7 @@ export function OidcWizard({
         }}
       >
         <fieldset disabled={busy || !!testId}>
-          <label for="oidc-provider">Provider</label>
+          <label for="oidc-provider">{t("Provider")}</label>
           <Select
             id="oidc-provider"
             value={providerMode}
@@ -275,15 +277,15 @@ export function OidcWizard({
                 workspaceDomain: "",
                 buttonLabel:
                   mode === "google"
-                    ? "Sign in with Google"
-                    : "Sign in with SSO",
+                    ? t("Sign in with Google")
+                    : t("Sign in with SSO"),
               });
             }}
           >
-            <option value="google">Google Workspace</option>
-            <option value="oidc">OpenID Connect</option>
+            <option value="google">{t("Google Workspace")}</option>
+            <option value="oidc">{t("OpenID Connect")}</option>
           </Select>
-          <label for="oidc-central">Central login URL</label>
+          <label for="oidc-central">{t("Central login URL")}</label>
           <Input
             id="oidc-central"
             disabled={!!status.primaryUrl}
@@ -296,10 +298,12 @@ export function OidcWizard({
           />
           <p class="sb-help-text">
             {status.primaryUrl
-              ? "Uses the primary URL configured under Admin → Server."
-              : "Use the public HTTPS origin configured for central login on this server."}
+              ? t("Uses the primary URL configured under Admin → Server.")
+              : t(
+                  "Use the public HTTPS origin configured for central login on this server.",
+                )}
           </p>
-          <label for="oidc-issuer">Issuer URL</label>
+          <label for="oidc-issuer">{t("Issuer URL")}</label>
           <Input
             id="oidc-issuer"
             type="url"
@@ -310,18 +314,18 @@ export function OidcWizard({
           />
           {providerMode === "google" ? (
             <p class="sb-help-text">
-              Create a Web application OAuth client in Google Cloud and add the
-              callback below as an authorized redirect URI. Configure the
-              consent screen for your Workspace organization.
+              {t(
+                "Create a Web application OAuth client in Google Cloud and add the callback below as an authorized redirect URI. Configure the consent screen for your Workspace organization.",
+              )}
             </p>
           ) : (
             <p class="sb-help-text">
-              Create a confidential OIDC client using Authorization Code with
-              PKCE and the openid, email, and profile scopes. Register this
-              exact callback URL.
+              {t(
+                "Create a confidential OIDC client using Authorization Code with PKCE and the openid, email, and profile scopes. Register this exact callback URL.",
+              )}
             </p>
           )}
-          <label for="oidc-callback">Callback URL</label>
+          <label for="oidc-callback">{t("Callback URL")}</label>
           <Input id="oidc-callback" readOnly value={callbackUrl} />
           <div class="row">
             <Button
@@ -331,23 +335,23 @@ export function OidcWizard({
                   setCopied(true);
                 } catch {
                   setError(
-                    "Copy failed. Select and copy the callback URL above.",
+                    t("Copy failed. Select and copy the callback URL above."),
                   );
                 }
               }}
             >
-              Copy callback URL
+              {t("Copy callback URL")}
             </Button>
-            {copied && <span role="status">Copied.</span>}
+            {copied && <span role="status">{t("Copied.")}</span>}
           </div>
-          <label for="oidc-client">Client ID</label>
+          <label for="oidc-client">{t("Client ID")}</label>
           <Input
             id="oidc-client"
             required
             value={config.clientId}
             onInput={(event) => edit({ clientId: event.currentTarget.value })}
           />
-          <label for="oidc-secret">Client secret</label>
+          <label for="oidc-secret">{t("Client secret")}</label>
           <Input
             id="oidc-secret"
             type="password"
@@ -355,7 +359,7 @@ export function OidcWizard({
             required={!config.hasClientSecret}
             placeholder={
               config.hasClientSecret
-                ? "Saved secret — leave blank to keep"
+                ? t("Saved secret — leave blank to keep")
                 : undefined
             }
             value={config.clientSecret ?? ""}
@@ -365,7 +369,7 @@ export function OidcWizard({
           />
           {providerMode === "google" && (
             <>
-              <label for="oidc-domain">Workspace domain</label>
+              <label for="oidc-domain">{t("Workspace domain")}</label>
               <Input
                 id="oidc-domain"
                 required
@@ -376,11 +380,13 @@ export function OidcWizard({
                 }
               />
               <p class="sb-help-text">
-                Sign-in requires this verified Google Workspace organization.
+                {t(
+                  "Sign-in requires this verified Google Workspace organization.",
+                )}
               </p>
             </>
           )}
-          <label for="oidc-label">Sign-in button label</label>
+          <label for="oidc-label">{t("Sign-in button label")}</label>
           <Input
             id="oidc-label"
             required
@@ -391,17 +397,18 @@ export function OidcWizard({
           />
           <div class="row">
             <Button type="submit" variant="primary">
-              {busy ? "Saving…" : "Save and test sign-in"}
+              {busy ? t("Saving…") : t("Save and test sign-in")}
             </Button>
-            <Button onClick={onCancel}>Cancel</Button>
+            <Button onClick={onCancel}>{t("Cancel")}</Button>
           </div>
         </fieldset>
       </form>
       {result?.status === "running" && (
         <div>
           <p role="status">
-            Complete sign-in in the test window. Your administrator session
-            stays signed in.
+            {t(
+              "Complete sign-in in the test window. Your administrator session stays signed in.",
+            )}
           </p>
           {testUrl && (
             <p>
@@ -415,7 +422,7 @@ export function OidcWizard({
                   );
                 }}
               >
-                Open sign-in test window
+                {t("Open sign-in test window")}
               </Button>
             </p>
           )}
@@ -428,65 +435,70 @@ export function OidcWizard({
               testProof.current = undefined;
             }}
           >
-            Cancel test
+            {t("Cancel test")}
           </Button>
         </div>
       )}
       {result?.status === "error" && (
         <Alert variant="error">
           {result.error ||
-            "The provider test failed. Check the settings and try again."}
+            t("The provider test failed. Check the settings and try again.")}
         </Alert>
       )}
       {result?.status === "success" && (
-        <section aria-label="Review provider">
-          <h2>Review and enable</h2>
-          <p>The saved configuration passed its sign-in test.</p>
+        <section aria-label={t("Review provider")}>
+          <h2>{t("Review and enable")}</h2>
+          <p>{t("The saved configuration passed its sign-in test.")}</p>
           <dl>
-            <dt>Central login</dt>
+            <dt>{t("Central login")}</dt>
             <dd>{config.centralOrigin}</dd>
-            <dt>Sign-in button</dt>
+            <dt>{t("Sign-in button")}</dt>
             <dd>{config.buttonLabel}</dd>
             {result.email && (
               <>
-                <dt>Test identity</dt>
+                <dt>{t("Test identity")}</dt>
                 <dd>{result.email}</dd>
               </>
             )}
             {result.emailVerified !== undefined && (
               <>
-                <dt>Email verified</dt>
-                <dd>{result.emailVerified ? "Yes" : "No"}</dd>
+                <dt>{t("Email verified")}</dt>
+                <dd>{result.emailVerified ? t("Yes") : t("No")}</dd>
               </>
             )}
             {result.admissionAllowed !== undefined && (
               <>
-                <dt>Organization policy</dt>
-                <dd>{result.admissionAllowed ? "Passed" : "Not permitted"}</dd>
+                <dt>{t("Organization policy")}</dt>
+                <dd>
+                  {result.admissionAllowed ? t("Passed") : t("Not permitted")}
+                </dd>
               </>
             )}
             {result.provisionedUsername !== undefined && (
               <>
-                <dt>Provisioned account</dt>
-                <dd>{result.provisionedUsername ?? "No account added yet"}</dd>
+                <dt>{t("Provisioned account")}</dt>
+                <dd>
+                  {result.provisionedUsername ?? t("No account added yet")}
+                </dd>
               </>
             )}
             {providerMode === "google" && (
               <>
-                <dt>Workspace domain</dt>
+                <dt>{t("Workspace domain")}</dt>
                 <dd>{config.workspaceDomain}</dd>
               </>
             )}
           </dl>
-          <p>Only accounts added by an administrator can sign in.</p>
+          <p>{t("Only accounts added by an administrator can sign in.")}</p>
           {replacement && (
             <label>
               <Checkbox
                 checked={replace}
                 onChange={(event) => setReplace(event.currentTarget.checked)}
               />
-              Replace the connected provider and revoke its SSO browser
-              sessions. Existing accounts will need explicit identity review.
+              {t(
+                "Replace the connected provider and revoke its SSO browser sessions. Existing accounts will need explicit identity review.",
+              )}
             </label>
           )}
           <div class="row">
@@ -499,7 +511,7 @@ export function OidcWizard({
                 void activate();
               }}
             >
-              Enable SSO
+              {t("Enable SSO")}
             </Button>
           </div>
         </section>

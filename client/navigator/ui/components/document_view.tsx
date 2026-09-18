@@ -12,6 +12,7 @@ import {
 import { TreeView } from "../../../../plug-api/ui/tree_view.tsx";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Client } from "../../../client.ts";
+import { t } from "../../../i18n.ts";
 import {
   activateOnKey,
   type ContentState,
@@ -350,7 +351,9 @@ export function DocumentRowsBody({
         })
       )}
       {!isTree && more > 0 && (
-        <div className="sb-page-widget-more">{more} more</div>
+        <div className="sb-page-widget-more">
+          {t("{count} more").replace("{count}", String(more))}
+        </div>
       )}
     </>
   );

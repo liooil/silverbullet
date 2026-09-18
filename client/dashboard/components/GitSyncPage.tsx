@@ -7,6 +7,7 @@ import {
   Select,
 } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { syncStatusText } from "../../sync_notification.ts";
 import {
   adminApi,
@@ -88,7 +89,9 @@ export function GitSyncPage({
     else
       setError(
         cause?.kind === "staleDraft"
-          ? "The connection or revision history changed since this check. Check the connection again; if settings were changed elsewhere, cancel and reopen."
+          ? t(
+              "The connection or revision history changed since this check. Check the connection again; if settings were changed elsewhere, cancel and reopen.",
+            )
           : formatApiError(cause),
       );
   };
@@ -104,7 +107,9 @@ export function GitSyncPage({
       if (cause?.unauthorized) onUnauthorized();
       else
         setStatusError(
-          "Status unavailable. The last successful check below may be out of date.",
+          t(
+            "Status unavailable. The last successful check below may be out of date.",
+          ),
         );
     }
   };
@@ -143,7 +148,9 @@ export function GitSyncPage({
     };
     const release = setNavigationGuard(() =>
       window.confirm(
-        "Discard this connection draft and leave? The active connection will stay unchanged.",
+        t(
+          "Discard this connection draft and leave? The active connection will stay unchanged.",
+        ),
       ),
     );
     window.addEventListener("beforeunload", beforeUnload);
@@ -203,10 +210,12 @@ export function GitSyncPage({
       session!.discard();
       sessionRef.current = undefined;
       setSession(undefined);
-      notify("Draft discarded.");
+      notify(t("Draft discarded."));
       if (generatedDraftKey) {
         setNotice(
-          "If you added its public key to the repository, remove that unused key there.",
+          t(
+            "If you added its public key to the repository, remove that unused key there.",
+          ),
         );
       }
       await refresh();
@@ -231,14 +240,17 @@ export function GitSyncPage({
     <section class="sb-git-page">
       {!embedded && (
         <p>
-          <a href={settingsUrl}>Space settings</a> ·{" "}
-          <a href={dashboardUrl("/")}>Dashboard</a>
+          <a href={settingsUrl}>{t("Space settings")}</a> ·{" "}
+          <a href={dashboardUrl("/")}>{t("Dashboard")}</a>
         </p>
       )}
       {embedded ? (
-        <h3>Git sync</h3>
+        <h3>{t("Git sync")}</h3>
       ) : (
-        <h1>Git sync{space ? ` · ${space.name}` : ""}</h1>
+        <h1>
+          {t("Git sync")}
+          {space ? ` · ${space.name}` : ""}
+        </h1>
       )}
       <SaveConfirmation scope="git" />
       {error && <Alert variant="error">{error}</Alert>}
@@ -246,12 +258,12 @@ export function GitSyncPage({
       {space && space.revisions !== "managed" ? (
         <Alert variant="info">
           {embedded ? (
-            <>Choose Managed above and save to connect a Git repository.</>
+            t("Choose Managed above and save to connect a Git repository.")
           ) : (
             <>
-              Git sync requires automatic revisions.{" "}
-              <a href={settingsUrl}>Set revisions to Managed</a> and save to
-              connect a repository.
+              {t("Git sync requires automatic revisions.")}{" "}
+              <a href={settingsUrl}>{t("Set revisions to Managed")}</a>{" "}
+              {t("and save to connect a repository.")}
             </>
           )}
         </Alert>
@@ -260,62 +272,74 @@ export function GitSyncPage({
           {statusError && (
             <Alert variant="warning">
               {statusError}{" "}
-              <Button onClick={() => void refresh()}>Retry status</Button>
+              <Button onClick={() => void refresh()}>
+                {t("Retry status")}
+              </Button>
             </Alert>
           )}
           {!session ? (
             <>
-              {!status && !statusError && <p>Loading connection…</p>}
+              {!status && !statusError && <p>{t("Loading connection…")}</p>}
               {status && (
                 <>
                   <Subheading>
-                    {connected ? status.remoteUrl : "Connect a Git repository"}
+                    {connected
+                      ? status.remoteUrl
+                      : t("Connect a Git repository")}
                   </Subheading>
-                  <p role="status" aria-label="Git sync status">
-                    {statusError ? "Status unavailable" : syncText}
+                  <p role="status" aria-label={t("Git sync status")}>
+                    {statusError ? t("Status unavailable") : syncText}
                   </p>
                   {connected && (
                     <>
                       <dl>
-                        <dt>Branch</dt>
-                        <dd>{status.branch ?? "Not known yet"}</dd>
-                        <dt>Authentication</dt>
+                        <dt>{t("Branch")}</dt>
+                        <dd>{status.branch ?? t("Not known yet")}</dd>
+                        <dt>{t("Authentication")}</dt>
                         <dd>
                           {status.credentialMode === "key"
-                            ? "Deploy key for this space"
-                            : "Use server credentials"}
+                            ? t("Deploy key for this space")
+                            : t("Use server credentials")}
                         </dd>
-                        <dt>Last successful sync</dt>
+                        <dt>{t("Last successful sync")}</dt>
                         <dd>
                           {status.lastSuccess
                             ? new Date(status.lastSuccess).toLocaleString()
-                            : "No successful sync recorded since server start"}
+                            : t(
+                                "No successful sync recorded since server start",
+                              )}
                         </dd>
-                        <dt>Last attempt</dt>
+                        <dt>{t("Last attempt")}</dt>
                         <dd>
                           {status.lastAttempt
                             ? new Date(status.lastAttempt).toLocaleString()
-                            : "Not attempted yet"}
+                            : t("Not attempted yet")}
                         </dd>
-                        <dt>Outgoing / incoming commits</dt>
+                        <dt>{t("Outgoing / incoming commits")}</dt>
                         <dd>
-                          {status.ahead ?? "Unknown"} /{" "}
-                          {status.behind ?? "Unknown"}
+                          {status.ahead ?? t("Unknown")} /{" "}
+                          {status.behind ?? t("Unknown")}
                         </dd>
                       </dl>
                       <p>
-                        Local changes are pushed after an automatic commit.
-                        Remote changes are checked{" "}
-                        {status.pullIntervalSecs === 0
-                          ? "when this space changes"
-                          : `every ${formatDuration(status.pullIntervalSecs ?? 300)}`}
-                        .
+                        {t(
+                          "Local changes are pushed after an automatic commit. Remote changes are checked {when}.",
+                        ).replace(
+                          "{when}",
+                          status.pullIntervalSecs === 0
+                            ? t("when this space changes")
+                            : t("every {interval}").replace(
+                                "{interval}",
+                                formatDuration(status.pullIntervalSecs ?? 300),
+                              ),
+                        )}
                       </p>
                       {!embedded && (
                         <p>
                           <a href={settingsUrl}>
-                            Change automatic commit frequency in revisions
-                            settings
+                            {t(
+                              "Change automatic commit frequency in revisions settings",
+                            )}
                           </a>
                         </p>
                       )}
@@ -329,16 +353,19 @@ export function GitSyncPage({
                       )}
                       {status.sync.state === "conflicted" && (
                         <Alert variant="warning">
-                          Open this space and choose Git: Review conflicts to
-                          resolve all {status.sync.paths.length} files. Editing
-                          text markers away resumes sync automatically.
+                          {t(
+                            "Open this space and choose Git: Review conflicts to resolve all {count} files. Editing text markers away resumes sync automatically.",
+                          ).replace(
+                            "{count}",
+                            String(status.sync.paths.length),
+                          )}
                           {space?.binding && (
                             <p>
                               <a
                                 class="sb-button"
                                 href={`${spaceUrl(space.binding)}?gitConflicts=1`}
                               >
-                                Review conflicts
+                                {t("Review conflicts")}
                               </a>
                             </p>
                           )}
@@ -361,7 +388,9 @@ export function GitSyncPage({
                           })
                         }
                       >
-                        {busy === "sync" ? "Requesting sync…" : "Sync now"}
+                        {busy === "sync"
+                          ? t("Requesting sync…")
+                          : t("Sync now")}
                       </Button>
                     )}
                     {connected && (
@@ -371,13 +400,15 @@ export function GitSyncPage({
                           void operation("pause", async () => {
                             await setGitPaused(spaceId, !status.paused);
                             notify(
-                              status.paused ? "Sync resumed." : "Sync paused.",
+                              status.paused
+                                ? t("Sync resumed.")
+                                : t("Sync paused."),
                             );
                             await refresh();
                           })
                         }
                       >
-                        {status.paused ? "Resume sync" : "Pause sync"}
+                        {status.paused ? t("Resume sync") : t("Pause sync")}
                       </Button>
                     )}
                     <Button
@@ -395,7 +426,9 @@ export function GitSyncPage({
                         })
                       }
                     >
-                      {connected ? "Edit connection" : "Connect repository"}
+                      {connected
+                        ? t("Edit connection")
+                        : t("Connect repository")}
                     </Button>
                     {connected && (
                       <Button
@@ -404,17 +437,19 @@ export function GitSyncPage({
                         onClick={() => {
                           if (
                             confirm(
-                              "Remove this connection and stop syncing? Your files and revision history will be kept. If you added a deploy key at the Git provider, remove it there separately.",
+                              t(
+                                "Remove this connection and stop syncing? Your files and revision history will be kept. If you added a deploy key at the Git provider, remove it there separately.",
+                              ),
                             )
                           )
                             void operation("disconnect", async () => {
                               await disconnectGit(spaceId);
-                              notify("Connection removed.");
+                              notify(t("Connection removed."));
                               await refresh();
                             });
                         }}
                       >
-                        Remove connection
+                        {t("Remove connection")}
                       </Button>
                     )}
                   </div>
@@ -424,8 +459,8 @@ export function GitSyncPage({
           ) : (
             draft && (
               <>
-                <Subheading>Repository</Subheading>
-                <label for="git-repository">Repository</label>
+                <Subheading>{t("Repository")}</Subheading>
+                <label for="git-repository">{t("Repository")}</label>
                 <Input
                   id="git-repository"
                   value={repository}
@@ -438,13 +473,14 @@ export function GitSyncPage({
                   }}
                 />
                 <p class="sb-help-text">
-                  Paste a repository page URL or an SSH URL.
+                  {t("Paste a repository page URL or an SSH URL.")}
                 </p>
                 <p>
-                  Destination: <code>{draft.url || "Enter a repository"}</code>
+                  {t("Destination:")}{" "}
+                  <code>{draft.url || t("Enter a repository")}</code>
                 </p>
                 <details>
-                  <summary>Advanced connection address</summary>
+                  <summary>{t("Advanced connection address")}</summary>
                   <label>
                     <Checkbox
                       disabled={busy === "apply"}
@@ -457,11 +493,13 @@ export function GitSyncPage({
                         });
                       }}
                     />{" "}
-                    Use an exact connection URL
+                    {t("Use an exact connection URL")}
                   </label>
                   {advanced && (
                     <>
-                      <label for="git-exact-url">Exact connection URL</label>
+                      <label for="git-exact-url">
+                        {t("Exact connection URL")}
+                      </label>
                       <Input
                         disabled={busy === "apply"}
                         id="git-exact-url"
@@ -471,18 +509,19 @@ export function GitSyncPage({
                         }
                       />
                       <p class="sb-help-text">
-                        This overrides the repository field. Include any custom
-                        SSH username or port here.
+                        {t(
+                          "This overrides the repository field. Include any custom SSH username or port here.",
+                        )}
                       </p>
                     </>
                   )}
                 </details>
                 <p>
-                  Branch: {draft.branch ?? "Not known yet"}
+                  {t("Branch:")} {draft.branch ?? t("Not known yet")}
                   {draft.remoteBranch ? ` → ${draft.remoteBranch}` : ""}
                 </p>
-                <Subheading>Authentication</Subheading>
-                <label for="git-authentication">Authentication</label>
+                <Subheading>{t("Authentication")}</Subheading>
+                <label for="git-authentication">{t("Authentication")}</label>
                 <Select
                   disabled={busy === "apply"}
                   id="git-authentication"
@@ -497,18 +536,19 @@ export function GitSyncPage({
                     });
                   }}
                 >
-                  <option value="key">Deploy key for this space</option>
-                  <option value="manual">Use server credentials</option>
+                  <option value="key">{t("Deploy key for this space")}</option>
+                  <option value="manual">{t("Use server credentials")}</option>
                 </Select>
                 {draft.mode === "key" ? (
                   <>
                     <p class="sb-help-text">
-                      SilverBullet uses only this space's key. Add its public
-                      key to the repository with write access.
+                      {t(
+                        "SilverBullet uses only this space's key. Add its public key to the repository with write access.",
+                      )}
                     </p>
                     {draft.publicKey ? (
                       <>
-                        <label for="git-public-key">Public key</label>
+                        <label for="git-public-key">{t("Public key")}</label>
                         <textarea
                           id="git-public-key"
                           readOnly
@@ -520,26 +560,29 @@ export function GitSyncPage({
                             onClick={async () => {
                               try {
                                 await copyToClipboard(draft.publicKey!);
-                                setCopy("Public key copied");
+                                setCopy(t("Public key copied"));
                               } catch {
                                 setCopy(
-                                  "Could not copy. Select and copy the public key above.",
+                                  t(
+                                    "Could not copy. Select and copy the public key above.",
+                                  ),
                                 );
                               }
                             }}
                           >
-                            Copy public key
+                            {t("Copy public key")}
                           </Button>
                           <Button
                             disabled={!!busy}
                             onClick={() => void draftOperation("key")}
                           >
-                            Generate a replacement draft key
+                            {t("Generate a replacement draft key")}
                           </Button>
                         </div>
                         <p role="status">{copy}</p>
                         <p class="sb-help-text">
-                          Fingerprint: {draft.fingerprint ?? "Unavailable"}
+                          {t("Fingerprint:")}{" "}
+                          {draft.fingerprint ?? t("Unavailable")}
                         </p>
                         {provider?.deployKeyUrl && (
                           <p>
@@ -548,7 +591,7 @@ export function GitSyncPage({
                               target="_blank"
                               rel="noreferrer"
                             >
-                              Add key to repository with write access
+                              {t("Add key to repository with write access")}
                             </a>
                           </p>
                         )}
@@ -558,19 +601,23 @@ export function GitSyncPage({
                         disabled={!!busy || !draft.url.trim()}
                         onClick={() => void draftOperation("key")}
                       >
-                        {busy === "key" ? "Generating…" : "Generate deploy key"}
+                        {busy === "key"
+                          ? t("Generating…")
+                          : t("Generate deploy key")}
                       </Button>
                     )}
                   </>
                 ) : (
                   <Alert variant="info">
-                    Uses the server's existing Git credentials and
-                    configuration. Sync still runs automatically. This advanced
-                    option requires credentials to be set up on the server.
+                    {t(
+                      "Uses the server's existing Git credentials and configuration. Sync still runs automatically. This advanced option requires credentials to be set up on the server.",
+                    )}
                   </Alert>
                 )}
-                <Subheading>Check and enable</Subheading>
-                <label for="git-pull-frequency">Check remote changes</label>
+                <Subheading>{t("Check and enable")}</Subheading>
+                <label for="git-pull-frequency">
+                  {t("Check remote changes")}
+                </label>
                 <Select
                   disabled={busy === "apply"}
                   id="git-pull-frequency"
@@ -583,57 +630,78 @@ export function GitSyncPage({
                 >
                   {FREQUENCIES.map(([value, label]) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                   {!FREQUENCIES.some(
                     ([value]) => value === draft.pullIntervalSecs,
                   ) && (
                     <option value={draft.pullIntervalSecs}>
-                      Every {formatDuration(draft.pullIntervalSecs)}
+                      {t("Every {interval}").replace(
+                        "{interval}",
+                        formatDuration(draft.pullIntervalSecs),
+                      )}
                     </option>
                   )}
                 </Select>
                 {draft.pullIntervalSecs === 0 && (
                   <p class="sb-help-text">
-                    No periodic remote checks. Each sync after a local commit
-                    still fetches and merges before pushing.
+                    {t(
+                      "No periodic remote checks. Each sync after a local commit still fetches and merges before pushing.",
+                    )}
                   </p>
                 )}
 
                 {test && (
-                  <section class="sb-git-check" aria-label="Connection check">
+                  <section
+                    class="sb-git-check"
+                    aria-label={t("Connection check")}
+                  >
                     <Alert
                       variant={
                         test.reachable && test.writable ? "info" : "warning"
                       }
                     >
                       {test.reachable && test.writable
-                        ? "Repository reachable. Push preflight passed. The first sync will confirm whether repository rules permit a real push."
+                        ? t(
+                            "Repository reachable. Push preflight passed. The first sync will confirm whether repository rules permit a real push.",
+                          )
                         : describeTestResult(test.kind, test.message).text}
                     </Alert>
                     <p>
-                      Checked <code>{test.checkedUrl}</code> using{" "}
-                      {draft.mode === "key"
-                        ? `deploy key ${draft.fingerprint ?? ""}`
-                        : "server credentials"}{" "}
-                      at {new Date(test.checkedAt).toLocaleString()}.
+                      {t("Checked {url} using {auth} at {time}.")
+                        .replace("{url}", test.checkedUrl)
+                        .replace(
+                          "{auth}",
+                          draft.mode === "key"
+                            ? t("deploy key {fingerprint}").replace(
+                                "{fingerprint}",
+                                draft.fingerprint ?? "",
+                              )
+                            : t("server credentials"),
+                        )
+                        .replace(
+                          "{time}",
+                          new Date(test.checkedAt).toLocaleString(),
+                        )}
                     </p>
                     <p>
-                      Branch: {test.branch ?? "Not known yet"}
-                      {test.remoteBranch ? ` → ${test.remoteBranch}` : ""}.
-                      Outgoing commits: {test.ahead ?? "Unknown"}. Incoming
-                      commits: {test.behind ?? "Unknown"}.
+                      {t("Branch:")} {test.branch ?? t("Not known yet")}
+                      {test.remoteBranch ? ` → ${test.remoteBranch}` : ""}.{" "}
+                      {t("Outgoing commits:")} {test.ahead ?? t("Unknown")}.{" "}
+                      {t("Incoming commits:")} {test.behind ?? t("Unknown")}.
                     </p>
                     <p>
-                      This shares this space's committed history, including
-                      previous page contents.
+                      {t(
+                        "This shares this space's committed history, including previous page contents.",
+                      )}
                     </p>
                     {test.unrelated && (
                       <Alert variant="warning">
                         <p>
-                          These histories are unrelated. Combining them keeps
-                          both histories and may produce page conflicts.
+                          {t(
+                            "These histories are unrelated. Combining them keeps both histories and may produce page conflicts.",
+                          )}
                         </p>
                         <label>
                           <Checkbox
@@ -642,7 +710,7 @@ export function GitSyncPage({
                               setCombine(event.currentTarget.checked)
                             }
                           />{" "}
-                          Combine these histories
+                          {t("Combine these histories")}
                         </label>
                       </Alert>
                     )}
@@ -657,7 +725,7 @@ export function GitSyncPage({
                     }
                     onClick={() => void draftOperation("test")}
                   >
-                    {busy === "test" ? "Checking…" : "Check connection"}
+                    {busy === "test" ? t("Checking…") : t("Check connection")}
                   </Button>
                   <Button
                     variant="primary"
@@ -674,20 +742,22 @@ export function GitSyncPage({
                         sessionRef.current = undefined;
                         setSession(undefined);
                         notify(
-                          "Connection applied. Sync is queued; its result will appear below.",
+                          t(
+                            "Connection applied. Sync is queued; its result will appear below.",
+                          ),
                         );
                         await refresh();
                       })
                     }
                   >
                     {busy === "apply"
-                      ? "Applying…"
+                      ? t("Applying…")
                       : connected
-                        ? "Apply changes"
-                        : "Enable sync"}
+                        ? t("Apply changes")
+                        : t("Enable sync")}
                   </Button>
                   <Button disabled={!!busy} onClick={() => void cancel()}>
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                 </div>
               </>

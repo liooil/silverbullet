@@ -1,4 +1,5 @@
 import type { Client } from "../client.ts";
+import { t } from "../i18n.ts";
 import { expressionToPortableMarkdown } from "../space_lua/render_widget.ts";
 import { escapeBakedBody, findBakedSections } from "./regions.ts";
 
@@ -77,7 +78,9 @@ export async function updateBakedSections(client: Client): Promise<void> {
   const view = client.editorView;
   const text = view.state.doc.toString();
   if (findBakedSections(text).length === 0) {
-    client.ui.flashNotification("No baked sections (<!--#lua … -->) to update");
+    client.ui.flashNotification(
+      t("No baked sections (<!--#lua … -->) to update"),
+    );
     return;
   }
   // Edits reference the ORIGINAL offsets; sections are ordered and

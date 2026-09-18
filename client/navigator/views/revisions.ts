@@ -41,9 +41,15 @@ const OFFLINE = "Revision history unavailable — offline.";
 const DISABLED = "Revision history is off for this space.";
 
 export const SYNC_CONFLICT = (n: number) =>
-  `Sync paused — ${n} ${n === 1 ? "page has" : "pages have"} conflicting changes.`;
+  n === 1
+    ? t("Sync paused — 1 page has conflicting changes.")
+    : t("Sync paused — {count} pages have conflicting changes.").replace(
+        "{count}",
+        String(n),
+      );
 export const SYNC_ERROR = "Sync failed — check the space's git settings.";
-export const SYNC_PAUSED = (reason: string) => `Sync paused — ${reason}.`;
+export const SYNC_PAUSED = (reason: string) =>
+  t("Sync paused — {reason}.").replace("{reason}", reason);
 
 /** Row name for the synthetic sync-status header; never a real commit rev. */
 const SYNC_HEADER = "@sync";
@@ -55,7 +61,7 @@ function syncHeaderText(sync: SyncState): string | undefined {
     case "paused":
       return SYNC_PAUSED(sync.reason);
     case "error":
-      return SYNC_ERROR;
+      return t(SYNC_ERROR);
     default:
       return undefined;
   }
@@ -74,8 +80,8 @@ type Accumulator<T> = {
  * here is a transport failure, which must not read as an empty history. */
 function describeFailure(e: unknown): Error {
   const status = (e as { status?: number } | undefined)?.status;
-  if (status === 404) return new Error(DISABLED);
-  return new Error(OFFLINE);
+  if (status === 404) return new Error(t(DISABLED));
+  return new Error(t(OFFLINE));
 }
 
 /** Commits changed without any file changing, so nothing else would refresh. */
@@ -151,7 +157,7 @@ async function fetchPageHistoryPage(
   } catch (e) {
     throw describeFailure(e);
   }
-  if (listing.mode === "disabled") throw new Error(DISABLED);
+  if (listing.mode === "disabled") throw new Error(t(DISABLED));
   const rows: RevisionRow[] = [];
   // The uncommitted flag describes the working tree right now, not this
   // page of history -- only the first page shows the pseudo-row for it.
@@ -436,7 +442,7 @@ async function fetchSpaceLogPage(
   } catch (e) {
     throw describeFailure(e);
   }
-  if (log.mode === "disabled") throw new Error(DISABLED);
+  if (log.mode === "disabled") throw new Error(t(DISABLED));
   const rows: LogRow[] = [];
   // The sync banner and, for a conflict, its per-path rows describe the
   // sync state right now, not this page of history -- only the first page
@@ -678,7 +684,7 @@ export async function requestGitSync(): Promise<void> {
   try {
     await editor.save();
     await space.syncGitNow();
-    await editor.flashNotification("Git sync requested");
+    await editor.flashNotification(t("Git sync requested"));
   } catch (error: any) {
     await editor.flashNotification(
       error?.status === 403

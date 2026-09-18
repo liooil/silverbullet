@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { CHROME_ICON_PROPS } from "./chrome_icons.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "../../../i18n.ts";
 import { moveDock } from "../../navigator.ts";
 
 const LABELS: Record<string, string> = {
@@ -102,8 +103,14 @@ export function DockMenu({
       <button
         type="button"
         className="sb-dock-button"
-        title={`Shown as: ${LABELS[current]}. Change placement`}
-        aria-label={`Shown as: ${LABELS[current]}. Change placement`}
+        title={t("Shown as: {placement}. Change placement").replace(
+          "{placement}",
+          t(LABELS[current]),
+        )}
+        aria-label={t("Shown as: {placement}. Change placement").replace(
+          "{placement}",
+          t(LABELS[current]),
+        )}
         onClick={() => setOpen(!open)}
       >
         {dockIcon(current)}
@@ -133,7 +140,7 @@ export function DockMenu({
               }}
             >
               {dockIcon(dock)}
-              <span>{LABELS[dock]}</span>
+              <span>{t(LABELS[dock])}</span>
             </button>
           ))}
         </div>

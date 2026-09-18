@@ -44,7 +44,7 @@ export function SpaceStep({
       <h1>{t("Create your first space")}</h1>
       <p class="sb-help-text">{t("Step 2 of 2")}</p>
       <FieldErrors errors={errors} />
-      <label for="setup-primary-url">Server URL</label>
+      <label for="setup-primary-url">{t("Server URL")}</label>
       <Input
         id="setup-primary-url"
         type="url"
@@ -53,7 +53,7 @@ export function SpaceStep({
         onInput={(e) => onPrimaryUrlChange(e.currentTarget.value)}
       />
       <p class="sb-help-text">
-        Confirm the public origin for server management and sign-in.
+        {t("Confirm the public origin for server management and sign-in.")}
       </p>
       <label for="setup-space-name">{t("Name of your first space")}</label>
       <Input
@@ -76,7 +76,7 @@ export function SpaceStep({
         placeholder={defaultFolder(root, values.name)}
         browseStart={parentDir(values.folder) || "/"}
       />
-      <label for="setup-revisions">Revisions</label>
+      <label for="setup-revisions">{t("Revisions")}</label>
       <Select
         id="setup-revisions"
         value={values.revisions}
@@ -85,13 +85,13 @@ export function SpaceStep({
         }
       >
         <option value="disabled">
-          Disabled: revision support switched off
+          {t("Disabled: revision support switched off")}
         </option>
         <option value="managed">
-          Managed: SilverBullet periodically commits automatically
+          {t("Managed: SilverBullet periodically commits automatically")}
         </option>
         <option value="unmanaged">
-          Unmanaged: show revisions only, no auto commit
+          {t("Unmanaged: show revisions only, no auto commit")}
         </option>
       </Select>
       <div class="row">

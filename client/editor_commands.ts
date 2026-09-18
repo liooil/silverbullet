@@ -57,6 +57,7 @@ import {
   updateBakedSections,
 } from "./baked_sections/bake.ts";
 import type { Client } from "./client.ts";
+import { t } from "./i18n.ts";
 import { reloadAllWidgets } from "./codemirror/code_widget.ts";
 import { broadcastReload } from "./components/widget_sandbox_iframe.ts";
 import type { CommandHook } from "./plugos/hooks/command.ts";
@@ -632,11 +633,11 @@ export function registerEditorCommands(
       }
       const entries = await requestSafetyList(client);
       if (entries === undefined) {
-        client.ui.flashNotification("Sync engine did not respond", "error");
+        client.ui.flashNotification(t("Sync engine did not respond"), "error");
         return;
       }
       if (entries.length === 0) {
-        client.ui.flashNotification("No stale revisions found");
+        client.ui.flashNotification(t("No stale revisions found"));
         return;
       }
       const options: FilterOption[] = entries.map((entry) => ({
@@ -661,7 +662,7 @@ export function registerEditorCommands(
       }
       const data = await requestSafetyContent(client, selected.hash);
       if (data === undefined) {
-        client.ui.flashNotification("Sync engine did not respond", "error");
+        client.ui.flashNotification(t("Sync engine did not respond"), "error");
         return;
       }
       if (!data) {

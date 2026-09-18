@@ -2,6 +2,7 @@ import { syntaxTree } from "@codemirror/language";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { EditorSelection, Transaction } from "@codemirror/state";
 import type { Client } from "../client.ts";
+import { t } from "../i18n.ts";
 
 import { lezerToParseTree } from "../markdown_parser/parse_tree.ts";
 import {
@@ -308,7 +309,7 @@ export function documentExtension(editor: Client) {
           // Unlike the initial filename prompt, we're inside a workflow here
           // and should be explicit that the user action cancelled the whole
           // operation.
-          editor.ui.flashNotification("Upload cancelled by user", "info");
+          editor.ui.flashNotification(t("Upload cancelled by user"), "info");
           return;
         }
         confirmedFilePath = confirmedFilePath.trim();

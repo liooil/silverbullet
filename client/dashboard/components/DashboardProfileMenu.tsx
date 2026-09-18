@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { AnchoredMenu } from "../../components/anchored_menu.tsx";
 import {
   ProfileAvatar,
@@ -50,7 +51,7 @@ export function DashboardProfileMenu({
       <button
         type="button"
         class="sb-dashboard-profile"
-        aria-label="Profile menu"
+        aria-label={t("Profile menu")}
         aria-haspopup="true"
         aria-expanded={!!trigger}
         onClick={(event) => {

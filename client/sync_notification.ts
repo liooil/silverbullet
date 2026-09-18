@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { SyncState } from "@silverbulletmd/silverbullet/type/revisions";
 
 export function sameSyncState(a: SyncState, b: SyncState): boolean {
@@ -38,25 +39,37 @@ export function shouldFlashSyncNotification(
 export function syncStatusText(
   snapshot: import("@silverbulletmd/silverbullet/type/revisions").GitSyncSnapshot,
 ): string {
-  if (!snapshot.enabled) return "Disconnected";
-  if (snapshot.paused) return "Sync paused";
+  if (!snapshot.enabled) return t("Disconnected");
+  if (snapshot.paused) return t("Sync paused");
   switch (snapshot.sync.state) {
     case "syncing":
-      return "Syncing…";
+      return t("Syncing…");
     case "conflicted":
-      return `${snapshot.sync.paths.length} files need conflict resolution`;
+      return t("{count} files need conflict resolution").replace(
+        "{count}",
+        String(snapshot.sync.paths.length),
+      );
     case "paused":
-      return `Sync paused — ${snapshot.sync.reason}`;
+      return t("Sync paused — {reason}").replace(
+        "{reason}",
+        snapshot.sync.reason,
+      );
     case "error":
-      return "Sync needs attention";
+      return t("Sync needs attention");
     case "idle":
       if (snapshot.dirty)
-        return "Changes waiting — local edits await an automatic commit";
+        return t("Changes waiting — local edits await an automatic commit");
       if (snapshot.pending || snapshot.incoming)
-        return `Changes waiting — ${snapshot.pending ?? "unknown"} outgoing, ${snapshot.incoming ?? "unknown"} incoming`;
-      if (!snapshot.lastSuccess) return "Waiting for the first successful sync";
+        return t("Changes waiting — {pending} outgoing, {incoming} incoming")
+          .replace("{pending}", String(snapshot.pending ?? t("unknown")))
+          .replace("{incoming}", String(snapshot.incoming ?? t("unknown")));
+      if (!snapshot.lastSuccess)
+        return t("Waiting for the first successful sync");
       if (snapshot.pending === null || snapshot.incoming === null)
-        return "Last sync succeeded; pending changes are not known";
-      return `Up to date · ${new Date(snapshot.lastSuccess).toLocaleString()}`;
+        return t("Last sync succeeded; pending changes are not known");
+      return t("Up to date · {time}").replace(
+        "{time}",
+        new Date(snapshot.lastSuccess).toLocaleString(),
+      );
   }
 }

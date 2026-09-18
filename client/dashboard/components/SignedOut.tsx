@@ -42,7 +42,7 @@ export function SignedOut({
       setCleanupError(
         error instanceof Error
           ? error.message
-          : "Could not remove all local data.",
+          : t("Could not remove all local data."),
       );
       setCleanup("failed");
     }
@@ -54,21 +54,21 @@ export function SignedOut({
     return (
       <>
         <h1>{t("Sign in")}</h1>
-        <p>No logout is pending.</p>
+        <p>{t("No logout is pending.")}</p>
         <Button onClick={onContinue}>{t("Sign in")}</Button>
       </>
     );
   return (
     <>
-      <h1>You are signed out</h1>
-      {cleanup === "busy" && <p role="status">Removing local data…</p>}
+      <h1>{t("You are signed out")}</h1>
+      {cleanup === "busy" && <p role="status">{t("Removing local data…")}</p>}
       {cleanup === "done" && (
-        <p>Local space data has been removed from this browser.</p>
+        <p>{t("Local space data has been removed from this browser.")}</p>
       )}
       {cleanup === "failed" && (
         <>
           <Alert variant="warning">{cleanupError}</Alert>
-          <Button onClick={() => void cleanUp()}>Retry cleanup</Button>
+          <Button onClick={() => void cleanUp()}>{t("Retry cleanup")}</Button>
         </>
       )}
       <Button

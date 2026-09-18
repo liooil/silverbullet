@@ -144,7 +144,7 @@ function SyncProgressIndicator({
       >
         {withLabel && (
           <span className="progress-label">
-            {type === "sync" ? "Syncing space" : "Indexing"}
+            {type === "sync" ? t("Syncing space") : t("Indexing")}
           </span>
         )}
         <div className="progress-bar">

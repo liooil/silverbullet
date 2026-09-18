@@ -1,5 +1,6 @@
 import { Alert, Button, CheckboxField } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { adminApi, formatApiError, getServerInfo } from "../api.ts";
 import { SaveConfirmation, useNotification } from "../notifications.tsx";
 import { runtimeApiUnavailableReason } from "../runtime_availability.ts";
@@ -16,7 +17,7 @@ type RuntimeInfo = {
 };
 
 function bytes(value: number | null): string {
-  if (value === null) return "Unavailable";
+  if (value === null) return t("Unavailable");
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
@@ -67,7 +68,7 @@ export function RuntimesView({
     try {
       const config = await adminApi("PUT", "server-config", { runtimeApi });
       setRuntimeApi(config.runtimeApi);
-      notify("Runtime API setting saved.");
+      notify(t("Runtime API setting saved."));
     } catch (error: any) {
       if (error.unauthorized) onUnauthorized();
       else setError(formatApiError(error));
@@ -144,7 +145,7 @@ export function RuntimesView({
   return (
     <div>
       {error && <Alert variant="error">{error}</Alert>}
-      {runtimeApi === null && !error && <p>Loading settings…</p>}
+      {runtimeApi === null && !error && <p>{t("Loading settings…")}</p>}
       {runtimeApi !== null && (
         <form
           onSubmit={(event) => {
@@ -154,7 +155,7 @@ export function RuntimesView({
         >
           <SaveConfirmation scope="runtimes" />
           <CheckboxField
-            label="Enable runtime API"
+            label={t("Enable runtime API")}
             checked={runtimeApi}
             disabled={runtimeReason !== null}
             onChange={(event) => setRuntimeApi(event.currentTarget.checked)}
@@ -165,42 +166,44 @@ export function RuntimesView({
             variant="primary"
             disabled={saving || runtimeReason !== null}
           >
-            Save
+            {t("Save")}
           </Button>
         </form>
       )}
       <p class="sb-help-text">
-        This page lists currently active Runtime API users.
+        {t("This page lists currently active Runtime API users.")}
       </p>
 
       {loadError && <Alert variant="error">{loadError}</Alert>}
-      {rows === null && !loadError && <p>Loading…</p>}
-      {rows?.length === 0 && <p>No runtimes have been started.</p>}
+      {rows === null && !loadError && <p>{t("Loading…")}</p>}
+      {rows?.length === 0 && <p>{t("No runtimes have been started.")}</p>}
       {rows && rows.length > 0 && (
         <div style={{ overflowX: "auto" }}>
           <table class="sb-user-table">
             <thead>
               <tr>
-                <th>Space</th>
-                <th>User</th>
-                <th>Status</th>
-                <th>CPU</th>
-                <th>Memory</th>
-                <th>Index size</th>
-                <th>Actions</th>
+                <th>{t("Space")}</th>
+                <th>{t("User")}</th>
+                <th>{t("Status")}</th>
+                <th>{t("CPU")}</th>
+                <th>{t("Memory")}</th>
+                <th>{t("Index size")}</th>
+                <th>{t("Actions")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td>{row.spaceName}</td>
-                  <td>{row.username ?? "Accountless"}</td>
+                  <td>{row.username ?? t("Accountless")}</td>
                   <td>
-                    {row.status === "stop_failed" ? "Stop failed" : row.status}
+                    {row.status === "stop_failed"
+                      ? t("Stop failed")
+                      : row.status}
                   </td>
                   <td>
                     {row.cpuPercent === null
-                      ? "Unavailable"
+                      ? t("Unavailable")
                       : `${row.cpuPercent.toFixed(1)}%`}
                   </td>
                   <td>{bytes(row.memoryBytes)}</td>
@@ -215,24 +218,24 @@ export function RuntimesView({
                       }
                       onClick={() => manage.current(row.id, "stop")}
                     >
-                      Stop
+                      {t("Stop")}
                     </Button>{" "}
                     <Button
                       disabled={!!pending || row.status === "stopping"}
                       onClick={() => manage.current(row.id, "reset")}
                     >
-                      Reset
+                      {t("Reset")}
                     </Button>
-                    {pending === row.id && <span> Working…</span>}
+                    {pending === row.id && <span> {t("Working…")}</span>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p class="sb-help-text">
-            Memory usage is an estimate. "Stop" stops the client, "Reset" stops
-            and deletes the index. The next Runtime API request can start a new
-            runtime.
+            {t(
+              'Memory usage is an estimate. "Stop" stops the client, "Reset" stops and deletes the index. The next Runtime API request can start a new runtime.',
+            )}
           </p>
         </div>
       )}

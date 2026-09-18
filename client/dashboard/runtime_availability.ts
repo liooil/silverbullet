@@ -1,3 +1,5 @@
+import { t } from "../i18n.ts";
+
 /**
  * What `GET api/admin/server-info` reports under `runtimeApi`. Server-wide and
  * resolved at server boot, so it is not part of any space's own config.
@@ -18,11 +20,11 @@ export function runtimeApiUnavailableReason(
 ): string | null {
   switch (availability?.status) {
     case "no_chrome":
-      return "No Chrome or Chromium found on this server.";
+      return t("No Chrome or Chromium found on this server.");
     case "disabled_by_env":
-      return "Disabled server-wide by SB_RUNTIME_API=0.";
+      return t("Disabled server-wide by SB_RUNTIME_API=0.");
     case "failed":
-      return `Unavailable: ${availability.message}`;
+      return `${t("Unavailable:")} ${availability.message}`;
     default:
       return null;
   }

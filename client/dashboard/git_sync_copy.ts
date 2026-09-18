@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import type { GitSyncMode, GitTestKind } from "./types.ts";
 
 export type GitSyncModeOption = {
@@ -61,7 +62,7 @@ export function describeTestResult(
 ): TestResultRender {
   switch (kind) {
     case "ok":
-      return { variant: "ok", text: "Reachable and writable." };
+      return { variant: "ok", text: t("Reachable and writable.") };
     // A repo with no commits yet genuinely cannot prove write access — this
     // is the normal first-run path, not a failure.
     case "emptyRepo":
@@ -69,12 +70,14 @@ export function describeTestResult(
     case "behind":
       return {
         variant: "warning",
-        text: "The remote has commits this space doesn't have yet — sync will pull them first before it can push.",
+        text: t(
+          "The remote has commits this space doesn't have yet — sync will pull them first before it can push.",
+        ),
       };
     case "authFailed":
       return {
         variant: "error",
-        text: `Connected, but the credentials don't have write access.${
+        text: `${t("Connected, but the credentials don't have write access.")}${
           message ? ` ${message}` : ""
         }`,
       };
@@ -83,7 +86,9 @@ export function describeTestResult(
     case "sshRequired":
       return {
         variant: "error",
-        text: "A deploy key only works over SSH. Use an SSH connection URL or choose Use server credentials for an HTTPS repository.",
+        text: t(
+          "A deploy key only works over SSH. Use an SSH connection URL or choose Use server credentials for an HTTPS repository.",
+        ),
       };
     // `notFound` is genuinely ambiguous: GitHub and GitLab both answer an
     // `ls-remote` against a private repo the caller can't see with the exact
@@ -94,19 +99,19 @@ export function describeTestResult(
     case "notFound":
       return {
         variant: "error",
-        text: `Repository not found — or it's private and the credentials in use don't have access. A wrong URL and missing access look identical from outside.${
-          message ? ` ${message}` : ""
-        }`,
+        text: `${t(
+          "Repository not found — or it's private and the credentials in use don't have access. A wrong URL and missing access look identical from outside.",
+        )}${message ? ` ${message}` : ""}`,
       };
     case "unreachable":
       return {
         variant: "error",
-        text: `Could not reach the remote host.${message ? ` ${message}` : ""}`,
+        text: `${t("Could not reach the remote host.")}${message ? ` ${message}` : ""}`,
       };
     default:
       return {
         variant: "error",
-        text: message || "The connection test failed.",
+        text: message || t("The connection test failed."),
       };
   }
 }
@@ -128,7 +133,7 @@ const GENERIC_SYNC_ERROR = "Sync failed — check the space's git settings.";
  * contract than `GitTestKind` — new variants are meant to fall back to the
  * generic line rather than break, so `kind` stays untyped here. */
 export function describeSyncError(kind: string, message: string): string {
-  const base = SYNC_ERROR_COPY[kind] ?? GENERIC_SYNC_ERROR;
+  const base = t(SYNC_ERROR_COPY[kind] ?? GENERIC_SYNC_ERROR);
   return message && message !== kind ? `${base} (${message})` : base;
 }
 

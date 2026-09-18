@@ -94,8 +94,10 @@ export function BindingFields({
       : publicOrigin.origin;
   const primaryHost = publicOrigin.host;
   const primaryLabel = grouped.primary.prefixes.length
-    ? `Primary hostname — ${primaryHost} — ${grouped.primary.prefixes.join(", ")}`
-    : `Primary hostname — ${primaryHost}`;
+    ? t("Primary hostname — {host} — {prefixes}")
+        .replace("{host}", primaryHost)
+        .replace("{prefixes}", grouped.primary.prefixes.join(", "))
+    : t("Primary hostname — {host}").replace("{host}", primaryHost);
 
   return (
     <>
@@ -138,11 +140,11 @@ export function BindingFields({
             {option.label}
           </option>
         ))}
-        <option value="new">New hostname</option>
+        <option value="new">{t("New hostname")}</option>
       </Select>
       {choice === "new" && (
         <>
-          <label for="space-new-hostname">New hostname</label>
+          <label for="space-new-hostname">{t("New hostname")}</label>
           <Input
             id="space-new-hostname"
             value={newHost}
@@ -155,7 +157,7 @@ export function BindingFields({
           />
         </>
       )}
-      <label for="space-binding-path">Path</label>
+      <label for="space-binding-path">{t("Path")}</label>
       <UrlPrefixInput
         id="space-binding-path"
         origin={addressOrigin}
@@ -166,8 +168,9 @@ export function BindingFields({
       />
       {invalidHost && (
         <span role="status" class="sb-dashboard-error">
-          Use an ASCII DNS name or canonical IPv4 address, optionally followed
-          by a port from 1 to 65535.
+          {t(
+            "Use an ASCII DNS name or canonical IPv4 address, optionally followed by a port from 1 to 65535.",
+          )}
         </span>
       )}
       {!invalidHost && hostStatus && (
@@ -182,12 +185,14 @@ export function BindingFields({
           }
         >
           {hostStatus === "checking"
-            ? "Checking hostname…"
+            ? t("Checking hostname…")
             : hostStatus === "verified"
               ? t("✓ hostname reaches this server")
               : hostStatus === "mismatch"
                 ? t("hostname reaches a different server")
-                : "could not verify: hostname does not reach this server from your browser (DNS or proxy not set up yet?)"}
+                : t(
+                    "could not verify: hostname does not reach this server from your browser (DNS or proxy not set up yet?)",
+                  )}
         </span>
       )}
     </>

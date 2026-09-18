@@ -172,7 +172,7 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
   if (checking)
     return (
       <div class="center">
-        <p role="status">Loading sign-in…</p>
+        <p role="status">{t("Loading sign-in…")}</p>
       </div>
     );
 

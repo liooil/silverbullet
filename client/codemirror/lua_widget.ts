@@ -8,6 +8,7 @@ import { escapeBakedBody } from "../baked_sections/regions.ts";
 import type { Client } from "../client.ts";
 import { createWidgetSandboxIFrame } from "../components/widget_sandbox_iframe.ts";
 import { parse } from "../markdown_parser/parse_tree.ts";
+import { t } from "../i18n.ts";
 import { buildExtendedMarkdownLanguage } from "../markdown_parser/parser.ts";
 import { expandMarkdown } from "../markdown_renderer/inline.ts";
 import { renderMarkdownToHtml } from "../markdown_renderer/markdown_render.ts";
@@ -446,8 +447,8 @@ export class LuaWidget extends WidgetType {
       const button = document.createElement("button");
       button.type = "button";
       button.setAttribute("data-button", title.toLowerCase());
-      button.setAttribute("title", title);
-      button.setAttribute("aria-label", title);
+      button.setAttribute("title", t(title));
+      button.setAttribute("aria-label", t(title));
       button.innerHTML = icon;
       button.addEventListener("click", listener);
 
@@ -504,7 +505,7 @@ export class LuaWidget extends WidgetType {
             );
             if (!range) {
               this.opts.client.ui.flashNotification(
-                "Could not locate the directive to bake",
+                t("Could not locate the directive to bake"),
                 "error",
               );
               return;

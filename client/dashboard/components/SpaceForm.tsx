@@ -164,7 +164,7 @@ export function SpaceForm({
   }, []);
   const runtimeApiUnavailable =
     runtimeApiUnavailableReason(runtimeAvailability) ??
-    (!runtimeServerEnabled ? "Disabled in Server settings." : null);
+    (!runtimeServerEnabled ? t("Disabled in Server settings.") : null);
 
   const values: Partial<SpaceInfo> = {
     name,
@@ -298,8 +298,9 @@ export function SpaceForm({
           <fieldset class="sb-access-table">
             <legend>{t("Who has access")}</legend>
             <p class="sb-help-text">
-              Note: write members can also author scripts (Space Lua, install
-              libraries and plugs) that run for anyone who opens this space.
+              {t(
+                "Note: write members can also author scripts (Space Lua, install libraries and plugs) that run for anyone who opens this space.",
+              )}
             </p>
             <div class="sb-access-row sb-access-public">
               <span class="sb-access-who">{t("Public (not signed in)")}</span>
@@ -309,23 +310,25 @@ export function SpaceForm({
                   setAccess(e.currentTarget.value as SpaceAccess)
                 }
               >
-                <option value="none">No access</option>
-                <option value="read">Read</option>
+                <option value="none">{t("No access")}</option>
+                <option value="read">{t("Read")}</option>
                 <option value="write" disabled={readOnly}>
-                  Read &amp; write
+                  {t("Read & write")}
                 </option>
               </Select>
             </div>
             {access === "read" && (
               <Alert variant="info">
-                Anyone can read this space without signing in. Page history and
-                revisions stay members-only.
+                {t(
+                  "Anyone can read this space without signing in. Page history and revisions stay members-only.",
+                )}
               </Alert>
             )}
             {access === "write" && !readOnly && (
               <Alert variant="warning">
-                Anyone on the internet can read AND EDIT this space without
-                signing in. Only use for auth-proxy or VPN deployments.
+                {t(
+                  "Anyone on the internet can read AND EDIT this space without signing in. Only use for auth-proxy or VPN deployments.",
+                )}
               </Alert>
             )}
             {usersError && (
@@ -371,8 +374,9 @@ export function SpaceForm({
             )}
             {readOnly && (
               <p class="sb-help-text">
-                Write access is suspended while this space is frozen. Checked
-                permissions are kept for when it is unfrozen.
+                {t(
+                  "Write access is suspended while this space is frozen. Checked permissions are kept for when it is unfrozen.",
+                )}
               </p>
             )}
           </fieldset>
@@ -383,7 +387,7 @@ export function SpaceForm({
             />{" "}
             {t("Freeze this space")}
             <span class="sb-help-text">
-              Nobody can write, including admins.
+              {t("Nobody can write, including admins.")}
             </span>
           </label>
         </div>
@@ -412,12 +416,16 @@ export function SpaceForm({
           </Select>
           {connectionDraft && (
             <p id="revision-mode-help" class="sb-help-text">
-              Finish or cancel Git setup below before changing revision mode.
+              {t(
+                "Finish or cancel Git setup below before changing revision mode.",
+              )}
             </p>
           )}
           {revisions === "managed" && (
             <Fragment>
-              <label for="space-commit-frequency">Commit frequency</label>
+              <label for="space-commit-frequency">
+                {t("Commit frequency")}
+              </label>
               <Select
                 id="space-commit-frequency"
                 value={(() => {
@@ -440,7 +448,7 @@ export function SpaceForm({
               >
                 {COMMIT_PRESETS.map((p, i) => (
                   <option value={String(i)} key={p.label}>
-                    {p.label}
+                    {t(p.label)}
                   </option>
                 ))}
                 {!COMMIT_PRESETS.some(
@@ -449,9 +457,15 @@ export function SpaceForm({
                     p.maxIntervalSecs === revisionsCommit.maxIntervalSecs,
                 ) && (
                   <option value="custom" disabled>
-                    {`Custom (${formatDuration(revisionsCommit.quietSecs)} / ${formatDuration(
-                      revisionsCommit.maxIntervalSecs,
-                    )})`}
+                    {t("Custom ({quiet} / {max})")
+                      .replace(
+                        "{quiet}",
+                        formatDuration(revisionsCommit.quietSecs),
+                      )
+                      .replace(
+                        "{max}",
+                        formatDuration(revisionsCommit.maxIntervalSecs),
+                      )}
                   </option>
                 )}
               </Select>
@@ -459,7 +473,7 @@ export function SpaceForm({
           )}
         </div>
         <div hidden={!visible("advanced")}>
-          <h3>Shell commands</h3>
+          <h3>{t("Shell commands")}</h3>
           <label>
             <Checkbox
               checked={shellEnabled}
@@ -467,8 +481,9 @@ export function SpaceForm({
             />{" "}
             {t("Enable shell commands")}
             <span class="sb-help-text">
-              For added security, leave shell off unless this space needs to run
-              server commands.
+              {t(
+                "For added security, leave shell off unless this space needs to run server commands.",
+              )}
             </span>
           </label>
           {/* Only meaningful while shell commands are on, so it appears with
@@ -499,7 +514,9 @@ export function SpaceForm({
             saveState === "saving" || modeBlocked || (!!id && !activeDirty)
           }
         >
-          {t(saveState === "saving" ? "Saving…" : id ? "Save changes" : "Create")}
+          {t(
+            saveState === "saving" ? "Saving…" : id ? "Save changes" : "Create",
+          )}
         </Button>
         {!id && (
           <a class="sb-button" href={cancelHref}>
@@ -511,7 +528,7 @@ export function SpaceForm({
         <div class="sb-danger-zone">
           <h3>{t("Remove space")}</h3>
           <p class="sb-help-text">
-            Remove this space from the server. Files on disk are kept.
+            {t("Remove this space from the server. Files on disk are kept.")}
           </p>
           <Button
             type="button"
@@ -519,7 +536,9 @@ export function SpaceForm({
             onClick={async () => {
               if (
                 !confirm(
-                  `Remove "${initial?.name ?? id}" from the server? Files on disk are kept.`,
+                  t(
+                    'Remove "{space}" from the server? Files on disk are kept.',
+                  ).replace("{space}", initial?.name ?? id ?? ""),
                 )
               ) {
                 return;

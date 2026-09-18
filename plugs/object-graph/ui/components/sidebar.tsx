@@ -1,6 +1,7 @@
 import { syscall } from "@silverbulletmd/silverbullet/syscall";
 import { editor } from "@silverbulletmd/silverbullet/syscalls";
 import { Checkbox, Input } from "@silverbulletmd/silverbullet/ui";
+import { t } from "../../../../client/i18n.ts";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import {
   defaultForceSettings,
@@ -66,22 +67,28 @@ function ForcesSection({
     step: number;
   }[] = [
     {
-      label: "Center pull",
+      label: t("Center pull"),
       key: "centerStrength",
       min: 0,
       max: 0.3,
       step: 0.005,
     },
     {
-      label: "Repulsion",
+      label: t("Repulsion"),
       key: "chargeStrength",
       min: -800,
       max: 0,
       step: 10,
     },
-    { label: "Link distance", key: "linkDistance", min: 10, max: 600, step: 1 },
     {
-      label: "Link strength",
+      label: t("Link distance"),
+      key: "linkDistance",
+      min: 10,
+      max: 600,
+      step: 1,
+    },
+    {
+      label: t("Link strength"),
       key: "linkStrength",
       min: 0.01,
       max: 1,
@@ -93,10 +100,12 @@ function ForcesSection({
       <header class="gv-section-header" onClick={() => setOpen(!open)}>
         <span class="gv-section-title">
           <span class={`gv-twisty ${open ? "open" : "closed"}`}>▸</span>
-          Forces
+          {t("Forces")}
         </span>
         <span class="gv-section-actions" onClick={(e) => e.stopPropagation()}>
-          <a onClick={() => onForcesChange(defaultForceSettings)}>reset</a>
+          <a onClick={() => onForcesChange(defaultForceSettings)}>
+            {t("reset")}
+          </a>
         </span>
       </header>
       {open && (
@@ -165,7 +174,7 @@ function ObjectSection({ selected }: { selected: ObjectNode | null }) {
       <header class="gv-object-header">
         <a
           class="gv-object-title gv-object-title-link"
-          title={`Open ${selected.title}`}
+          title={t("Open {title}").replace("{title}", selected.title)}
           onClick={navigate}
         >
           <span class="gv-swatch" style={{ background: swatch }} />
@@ -211,9 +220,9 @@ function Section({
           {title}
         </span>
         <span class="gv-section-actions" onClick={(e) => e.stopPropagation()}>
-          <a onClick={onAll}>all</a>
+          <a onClick={onAll}>{t("all")}</a>
           {" · "}
-          <a onClick={onNone}>none</a>
+          <a onClick={onNone}>{t("none")}</a>
         </span>
       </header>
       {open && (
@@ -222,7 +231,7 @@ function Section({
             <Input
               type="text"
               class="gv-section-search"
-              placeholder="Filter…"
+              placeholder={t("Filter…")}
               value={query}
               onInput={(e) =>
                 setQuery((e.currentTarget as HTMLInputElement).value)
@@ -241,7 +250,7 @@ function Section({
           ))}
           {overflow > 0 && (
             <a class="gv-more" onClick={() => setShowAll(true)}>
-              show {overflow} more
+              {t("show {count} more").replace("{count}", String(overflow))}
             </a>
           )}
         </div>
@@ -292,7 +301,7 @@ function TagsSection({ allNodes, universe, filters, onFiltersChange }: Props) {
     });
   return (
     <Section
-      title="Tags"
+      title={t("Tags")}
       rows={rows}
       hidden={filters.hiddenTags}
       onToggle={toggle}
@@ -339,7 +348,7 @@ function LabelsSection({
     });
   return (
     <Section
-      title="Kind"
+      title={t("Kind")}
       rows={rows}
       hidden={filters.hiddenLabels}
       onToggle={toggle}

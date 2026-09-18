@@ -44,7 +44,7 @@ class CodeCopyWidget extends WidgetType {
       e.preventDefault();
       void copyToClipboard(this.value)
         .then(() => {
-          this.client.ui.flashNotification("Copied to clipboard", "info");
+          this.client.ui.flashNotification(t("Copied to clipboard"), "info");
         })
         .catch((err) => {
           this.client.ui.flashNotification(

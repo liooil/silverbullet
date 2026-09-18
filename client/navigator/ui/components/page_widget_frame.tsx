@@ -7,6 +7,7 @@ import {
   toggleCollapsed,
 } from "../../page_widget_logic.ts";
 import type { ViewMeta } from "../../types.ts";
+import { t } from "../../../i18n.ts";
 import { CloseIcon } from "./chrome_icons.tsx";
 import { DockMenu } from "./dock_menu.tsx";
 import { LoadingIndicator } from "./loading_indicator.tsx";
@@ -84,8 +85,8 @@ function WidgetBar({
         <button
           type="button"
           className="sb-nav-close"
-          title="Close"
-          aria-label="Close"
+          title={t("Close")}
+          aria-label={t("Close")}
           onClick={() => void closeView(name, slot)}
         >
           <CloseIcon />

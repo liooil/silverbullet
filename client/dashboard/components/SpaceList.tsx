@@ -106,9 +106,9 @@ export function SpaceList({
       </header>
       <Input
         class="sb-management-filter"
-        aria-label="Filter spaces"
+        aria-label={t("Filter spaces")}
         aria-controls="spaces-list"
-        placeholder="Filter spaces…"
+        placeholder={t("Filter spaces…")}
         value={filter}
         onInput={(event) => {
           setFilter(event.currentTarget.value);
@@ -126,7 +126,7 @@ export function SpaceList({
         </p>
       )}
       {loaded && spaces.length > 0 && filtered.length === 0 && (
-        <p>No matching spaces.</p>
+        <p>{t("No matching spaces.")}</p>
       )}
       <ul id="spaces-list" class="sb-space-list sb-management-list">
         {filtered.map((space, index) => (
@@ -152,8 +152,11 @@ export function SpaceList({
                 variant="icon"
                 class="sb-space-edit"
                 href={dashboardUrl(`/${encodeURIComponent(space.id)}`)}
-                aria-label={`Settings for ${space.name}`}
-                title={`Settings for ${space.name}`}
+                aria-label={t("Settings for {name}").replace(
+                  "{name}",
+                  space.name,
+                )}
+                title={t("Settings for {name}").replace("{name}", space.name)}
               >
                 <SlidersIcon size={16} aria-hidden="true" />
               </ButtonLink>

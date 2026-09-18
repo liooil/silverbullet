@@ -65,7 +65,9 @@ export function SpaceEditor({
         [base, `${base}/git`].includes(url.pathname.replace(/\/+$/, ""))
       )
         return true;
-      return window.confirm("Discard your unsaved space settings and leave?");
+      return window.confirm(
+        t("Discard your unsaved space settings and leave?"),
+      );
     });
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (leaving.current) return;
@@ -96,7 +98,10 @@ export function SpaceEditor({
         else
           setError(
             refresh
-              ? `Could not refresh space settings: ${formatApiError(cause)}`
+              ? t("Could not refresh space settings: {error}").replace(
+                  "{error}",
+                  formatApiError(cause),
+                )
               : formatApiError(cause),
           );
         setLoaded(true);
@@ -164,17 +169,17 @@ export function SpaceEditor({
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open space ↗
+          {t("Open space ↗")}
         </a>
       </header>
       <div class="sb-settings-layout">
         <SectionNav
           horizontal
-          label="Space settings"
+          label={t("Space settings")}
           active={section}
           items={Object.entries(SPACE_SECTIONS).map(([id, label]) => ({
             id,
-            label,
+            label: t(label),
             href: sectionUrl(id as SpaceSection),
             dirty: isDirty(id as SpaceSection),
           }))}

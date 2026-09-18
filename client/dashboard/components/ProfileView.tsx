@@ -70,7 +70,7 @@ export function ProfileView({
       }}
     >
       <header class="sb-management-heading">
-        <h1>Profile</h1>
+        <h1>{t("Profile")}</h1>
       </header>
       <SaveConfirmation scope="profile" />
       {error && <Alert variant="error">{error}</Alert>}

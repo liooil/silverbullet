@@ -5,6 +5,7 @@ import {
   PasswordInput,
 } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { servicePath } from "../../service_base.ts";
 import {
   base64Decode,
@@ -254,20 +255,20 @@ export function CentralUnlock({ resume }: { resume: string }) {
   }
   return (
     <>
-      <h1>{existing ? "Unlock local data" : "Encrypt local data"}</h1>
+      <h1>{existing ? t("Unlock local data") : t("Encrypt local data")}</h1>
       {error && <Alert variant="error">{error}</Alert>}
-      {busy && <p role="status">Preparing local data…</p>}
+      {busy && <p role="status">{t("Preparing local data…")}</p>}
       {!busy &&
         context &&
         (preserveEncryption ? (
           <>
             <p>
-              Encryption is already enabled in this browser. Keep it enabled to
-              preserve your existing local data. Synchronize and export your
-              data before changing encryption mode.
+              {t(
+                "Encryption is already enabled in this browser. Keep it enabled to preserve your existing local data. Synchronize and export your data before changing encryption mode.",
+              )}
             </p>
             <a class="sb-button sb-button-primary" href={restart!.href}>
-              Continue with encryption
+              {t("Continue with encryption")}
             </a>
           </>
         ) : context.loginMethod === "sso" ? (
@@ -279,12 +280,15 @@ export function CentralUnlock({ resume }: { resume: string }) {
           >
             <p>
               {existing
-                ? "Enter the original local passphrase to unlock this browser's data."
-                : "Choose a passphrase for local data in this browser."}{" "}
-              It stays on this device and is separate from your provider
-              account.
+                ? t(
+                    "Enter the original local passphrase to unlock this browser's data.",
+                  )
+                : t("Choose a passphrase for local data in this browser.")}{" "}
+              {t(
+                "It stays on this device and is separate from your provider account.",
+              )}
             </p>
-            <Field label="Local encryption passphrase">
+            <Field label={t("Local encryption passphrase")}>
               <PasswordInput
                 id="local-passphrase"
                 required
@@ -294,7 +298,7 @@ export function CentralUnlock({ resume }: { resume: string }) {
               />
             </Field>
             {!existing && (
-              <Field label="Confirm passphrase">
+              <Field label={t("Confirm passphrase")}>
                 <PasswordInput
                   id="local-passphrase-confirm"
                   required
@@ -308,18 +312,19 @@ export function CentralUnlock({ resume }: { resume: string }) {
             )}
             <div class="row">
               <Button type="submit" variant="primary">
-                {existing ? "Unlock" : "Enable local encryption"}
+                {existing ? t("Unlock") : t("Enable local encryption")}
               </Button>
             </div>
           </form>
         ) : (
           <>
             <p>
-              Sign in again to unlock local data with your password. Existing
-              local data will be preserved.
+              {t(
+                "Sign in again to unlock local data with your password. Existing local data will be preserved.",
+              )}
             </p>
             <a class="sb-button sb-button-primary" href={restart!.href}>
-              Sign in to unlock
+              {t("Sign in to unlock")}
             </a>
           </>
         ))}

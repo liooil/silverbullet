@@ -220,7 +220,7 @@ function InstalledRow({
         {isPull && (
           <ConfirmIconButton
             icon={<Trash2 size={16} />}
-            title="Remove library"
+            title={t("Remove library")}
             confirmMessage={t('Remove library "{name}"?').replace(
               "{name}",
               lib.name,
@@ -250,7 +250,7 @@ function RoguePlugRow({ plug, query }: { plug: RoguePlug; query: string }) {
       <div class="lib-row-actions">
         <ConfirmIconButton
           icon={<Trash2 size={16} />}
-          title="Remove plug"
+          title={t("Remove plug")}
           confirmMessage={t('Remove plug "{path}"?').replace(
             "{path}",
             plug.path,
@@ -610,7 +610,7 @@ function RepoRow({ repo }: { repo: RepositoryInfo }) {
             </Button>
             <ConfirmIconButton
               icon={<Trash2 size={16} />}
-              title="Remove repository"
+              title={t("Remove repository")}
               confirmMessage={t('Remove repository "{name}"?').replace(
                 "{name}",
                 repo.name,

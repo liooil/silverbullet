@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { AuthHeader } from "./components/AuthHeader.tsx";
 import { useServerName } from "./server_name.ts";
 import { SignedOut } from "./components/SignedOut.tsx";
@@ -31,7 +32,7 @@ async function request(path: string, body?: unknown) {
   );
   const result = await response.json();
   if (!response.ok)
-    throw new Error(result.error || "Sign-in failed. Please try again.");
+    throw new Error(result.error || t("Sign-in failed. Please try again."));
   return result;
 }
 
@@ -86,7 +87,7 @@ function CentralLogin({ attempt }: { attempt: string }) {
         dispose = () => window.removeEventListener("message", receive);
         if (!window.opener)
           setError(
-            "Open this test from the administrator’s Authentication page.",
+            t("Open this test from the administrator’s Authentication page."),
           );
         else
           window.opener.postMessage(
@@ -107,7 +108,9 @@ function CentralLogin({ attempt }: { attempt: string }) {
         : null;
     if (!provider && values.clientEncryption && !dashboard && !popup) {
       setError(
-        "Allow the sign-in window to open so this browser can securely unlock the space.",
+        t(
+          "Allow the sign-in window to open so this browser can securely unlock the space.",
+        ),
       );
       return;
     }
@@ -157,7 +160,9 @@ function CentralLogin({ attempt }: { attempt: string }) {
           setBusy(false);
           setRestart(true);
           setError(
-            "The unlock window closed before completion. Sign in again to retry.",
+            t(
+              "The unlock window closed before completion. Sign in again to retry.",
+            ),
           );
         }
       }, 500);
@@ -166,7 +171,7 @@ function CentralLogin({ attempt }: { attempt: string }) {
         popup.close();
         setBusy(false);
         setRestart(true);
-        setError("The unlock attempt expired. Sign in again to retry.");
+        setError(t("The unlock attempt expired. Sign in again to retry."));
       }, 60_000);
       cleanup = () => {
         clearInterval(timer);
@@ -178,26 +183,26 @@ function CentralLogin({ attempt }: { attempt: string }) {
     } catch (cause) {
       cleanup();
       popup?.close();
-      setError(cause instanceof Error ? cause.message : "Sign-in failed.");
+      setError(cause instanceof Error ? cause.message : t("Sign-in failed."));
       setBusy(false);
     }
   }
-  if (!context) return <p role="status">{error || "Loading sign-in…"}</p>;
+  if (!context) return <p role="status">{error || t("Loading sign-in…")}</p>;
   if (context.test)
     return (
       <>
-        <h1>Test provider sign-in</h1>
+        <h1>{t("Test provider sign-in")}</h1>
         {error ? (
           <Alert variant="error">{error}</Alert>
         ) : (
-          <p role="status">Opening your sign-in provider…</p>
+          <p role="status">{t("Opening your sign-in provider…")}</p>
         )}
       </>
     );
   if (restart)
     return (
       <>
-        <h1>Sign-in interrupted</h1>
+        <h1>{t("Sign-in interrupted")}</h1>
         <Alert variant="error">{error}</Alert>
         <Button
           variant="primary"
@@ -211,7 +216,7 @@ function CentralLogin({ attempt }: { attempt: string }) {
             location.replace(start.href);
           }}
         >
-          Start new sign-in
+          {t("Start new sign-in")}
         </Button>
       </>
     );
@@ -225,8 +230,10 @@ function CentralLogin({ attempt }: { attempt: string }) {
       initialClientEncryption={context.encrypt}
       clientEncryptionHint={
         isDashboardPath(new URL(context.destination).pathname)
-          ? "Encryption is completed when you open a space on this device."
-          : "SSO uses a separate passphrase to unlock encrypted data on this device."
+          ? t("Encryption is completed when you open a space on this device.")
+          : t(
+              "SSO uses a separate passphrase to unlock encrypted data on this device.",
+            )
       }
       providerLabel={context.provider?.buttonLabel}
       onProvider={(values) => void signIn(values, true)}

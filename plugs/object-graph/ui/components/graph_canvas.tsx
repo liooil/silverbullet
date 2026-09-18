@@ -1,5 +1,6 @@
 import { editor } from "@silverbulletmd/silverbullet/syscalls";
 import * as d3 from "d3-force";
+import { t } from "../../../../client/i18n.ts";
 import ForceGraphImpl from "force-graph";
 import { Component } from "preact";
 import type { Edge, ForceSettings, ObjectNode } from "../../src/model.ts";
@@ -884,7 +885,7 @@ export class GraphCanvas extends Component<Props, State> {
           }}
           class="graph-canvas"
         />
-        {isEmpty && <div class="gv-empty">Graph is empty</div>}
+        {isEmpty && <div class="gv-empty">{t("Graph is empty")}</div>}
         {edgeHover && <EdgeTooltip {...edgeHover} />}
         {ghostHover && !edgeHover && <GhostTooltip {...ghostHover} />}
         <div class="graph-controls">
@@ -892,7 +893,7 @@ export class GraphCanvas extends Component<Props, State> {
             <button
               type="button"
               class="graph-pan-up"
-              title="Pan up"
+              title={t("Pan up")}
               onClick={() => this.pan(0, -1)}
             >
               ↑
@@ -900,7 +901,7 @@ export class GraphCanvas extends Component<Props, State> {
             <button
               type="button"
               class="graph-pan-left"
-              title="Pan left"
+              title={t("Pan left")}
               onClick={() => this.pan(-1, 0)}
             >
               ←
@@ -908,7 +909,7 @@ export class GraphCanvas extends Component<Props, State> {
             <button
               type="button"
               class="graph-pan-center"
-              title="Fit to view"
+              title={t("Fit to view")}
               onClick={this.recenter}
             >
               ⊙
@@ -916,7 +917,7 @@ export class GraphCanvas extends Component<Props, State> {
             <button
               type="button"
               class="graph-pan-right"
-              title="Pan right"
+              title={t("Pan right")}
               onClick={() => this.pan(1, 0)}
             >
               →
@@ -924,17 +925,17 @@ export class GraphCanvas extends Component<Props, State> {
             <button
               type="button"
               class="graph-pan-down"
-              title="Pan down"
+              title={t("Pan down")}
               onClick={() => this.pan(0, 1)}
             >
               ↓
             </button>
           </div>
           <div class="graph-zoom">
-            <button type="button" title="Zoom in" onClick={this.zoomIn}>
+            <button type="button" title={t("Zoom in")} onClick={this.zoomIn}>
               +
             </button>
-            <button type="button" title="Zoom out" onClick={this.zoomOut}>
+            <button type="button" title={t("Zoom out")} onClick={this.zoomOut}>
               −
             </button>
           </div>
@@ -958,7 +959,7 @@ function GhostTooltip({
       class="gv-ghost-tooltip"
       style={{ left: `${x + 14}px`, top: `${y + 14}px` }}
     >
-      Click to add <strong>{title}</strong> to the graph
+      {t("Click to add")} <strong>{title}</strong> {t("to the graph")}
     </div>
   );
 }
@@ -989,7 +990,7 @@ function EdgeTooltip({
       <div class="gv-edge-tooltip-label">{edge.label}</div>
       {snippets.length === 0 ? (
         <div class="gv-edge-tooltip-snippet gv-edge-tooltip-empty">
-          (no snippet)
+          {t("(no snippet)")}
         </div>
       ) : (
         snippets.map((s, i) => (

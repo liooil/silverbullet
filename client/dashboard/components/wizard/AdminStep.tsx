@@ -48,9 +48,9 @@ export function AdminStep({
         onInput={(e) => onChange({ username: e.currentTarget.value })}
       />
       <p class="sb-help-text">
-        It is wise, but not required, to create an admin account dedicated
-        purely for admin purposes. You can add additional regular user accounts
-        (with fewer permissions) later.
+        {t(
+          "It is wise, but not required, to create an admin account dedicated purely for admin purposes. You can add additional regular user accounts (with fewer permissions) later.",
+        )}
       </p>
       <label for="setup-password">{t("Password")}</label>
       <Input

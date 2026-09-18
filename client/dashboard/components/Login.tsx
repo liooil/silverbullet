@@ -41,7 +41,7 @@ export function Login({
         {signedOut ? (
           <SignedOut onContinue={() => setSignedOut(false)} />
         ) : checking ? (
-          <p role="status">Loading sign-in…</p>
+          <p role="status">{t("Loading sign-in…")}</p>
         ) : (
           <LoginForm
             title={title}
@@ -49,7 +49,9 @@ export function Login({
             busy={busy}
             rememberMeDays={rememberMeDays}
             clientEncryption={globalThis.isSecureContext}
-            clientEncryptionHint="Applied when you open a space, you will be requested to reauthenticate (for secure key exchange)."
+            clientEncryptionHint={t(
+              "Applied when you open a space, you will be requested to reauthenticate (for secure key exchange).",
+            )}
             initialClientEncryption={!!localStorage.getItem("enableEncryption")}
             onSubmit={({
               username,

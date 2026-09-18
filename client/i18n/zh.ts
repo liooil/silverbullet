@@ -129,6 +129,219 @@ export const zh: Record<string, string> = {
   "sync progress": "同步进度",
   "index progress": "索引进度",
 
+  Account: "账户",
+  "Account & access": "账户与权限",
+  "Account disabled.": "账户已禁用。",
+  "Account enabled.": "账户已启用。",
+  "Account role updated.": "账户角色已更新。",
+  Accountless: "无账户",
+  Actions: "操作",
+  all: "全部",
+  "Apply changes": "应用更改",
+  "Applying…": "正在应用…",
+  Authentication: "认证",
+  "Awaiting first sign-in": "等待首次登录",
+  Branch: "分支",
+  "Branch:": "分支：",
+  "Cancel test": "取消测试",
+  "Check connection": "检查连接",
+  "Checking…": "正在检查…",
+  "Click to add": "点击添加",
+  "Close (Esc)": "关闭（Esc）",
+  "Combine these histories": "合并这些历史",
+  Connected: "已连接",
+  "Continue with encryption": "继续并启用加密",
+  "Copied.": "已复制。",
+  "Copy callback URL": "复制回调 URL",
+  "Copy markdown": "复制 Markdown",
+  "Copy public key": "复制公钥",
+  "Could not locate the directive to bake": "找不到要烘焙的指令",
+  "Could not log out": "无法退出登录",
+  CPU: "CPU",
+  "Destination:": "目标：",
+  Disabled: "已禁用",
+  "Disable SSO": "禁用 SSO",
+  "Edit connection": "编辑连接",
+  "Email verified": "电子邮箱已验证",
+  "Enable local encryption": "启用本地加密",
+  "Encrypt local data": "加密本地数据",
+  "Enter a repository": "请输入仓库地址",
+  "Every {interval}": "每 {interval}",
+  "every {interval}": "每 {interval}",
+  "Exact connection URL": "精确连接 URL",
+  "Expand all": "全部展开",
+  "Expected email:": "预期电子邮箱：",
+  "External identity": "外部身份",
+  "Filter spaces": "筛选空间",
+  "Filter spaces…": "筛选空间…",
+  "Filter…": "筛选…",
+  "Fingerprint:": "指纹：",
+  "Fit to view": "适应视图",
+  Focus: "聚焦",
+  Forces: "作用力",
+  "Force logout": "强制退出登录",
+  "Generate a replacement draft key": "生成新的草稿密钥",
+  "Generate deploy key": "生成部署密钥",
+  "Generating…": "正在生成…",
+  "Git sync": "Git 同步",
+  "Git sync status": "Git 同步状态",
+  "Graph is empty": "关系图为空",
+  "Hide labels": "隐藏标签",
+  "Hide orphans": "隐藏孤立节点",
+  "Index size": "索引大小",
+  "Incoming commits:": "传入提交：",
+  Issuer: "签发者",
+  "Issuer URL": "签发者 URL",
+  "Keep going": "继续运行",
+  Kind: "类型",
+  "Last attempt": "上次尝试",
+  "Last login": "上次登录",
+  "Last successful sync": "上次成功同步",
+  "Link distance": "连线长度",
+  "Link strength": "连线强度",
+  Loading: "加载中",
+  "Loading connection…": "正在加载连接…",
+  "Loading settings…": "正在加载设置…",
+  "Loading sign-in…": "正在加载登录…",
+  Local: "本地",
+  "Local encryption passphrase": "本地加密口令",
+  "Login method": "登录方式",
+  "Login method:": "登录方式：",
+  Memory: "内存",
+  "New hostname": "新主机名",
+  No: "否",
+  "No access": "无访问权限",
+  "No account added yet": "尚未添加账户",
+  "No baked sections (<!--#lua … -->) to update":
+    "没有可更新的烘焙区块（<!--#lua … -->）",
+  "No login recorded": "没有登录记录",
+  "No logout is pending.": "没有待处理的退出登录。",
+  "No matching spaces.": "没有匹配的空间。",
+  "No runtimes have been started.": "尚未启动任何运行时。",
+  "No stale revisions found": "没有找到陈旧的修订",
+  "Not attempted yet": "尚未尝试",
+  "Not known yet": "尚未确定",
+  "Not permitted": "不允许",
+  "Not signed in": "未登录",
+  "Object Graph": "对象关系图",
+  "Open space ↗": "打开空间 ↗",
+  "Open {title}": "打开 {title}",
+  "Opening your sign-in provider…": "正在打开登录提供商…",
+  "Organization policy": "组织策略",
+  "Outgoing / incoming commits": "传出 / 传入提交",
+  "Outgoing commits:": "传出提交：",
+  "Pan down": "向下平移",
+  "Pan left": "向左平移",
+  "Pan right": "向右平移",
+  "Pan up": "向上平移",
+  Passed: "已通过",
+  "Password updated.": "密码已更新。",
+  Path: "路径",
+  "Pause sync": "暂停同步",
+  "Preparing local data…": "正在准备本地数据…",
+  "Primary URL": "主 URL",
+  "Primary hostname — {host}": "主主机名 — {host}",
+  "Primary hostname — {host} — {prefixes}": "主主机名 — {host} — {prefixes}",
+  "Profile menu": "个人资料菜单",
+  "Profile saved.": "个人资料已保存。",
+  Provider: "提供商",
+  "Provisioned account": "已开通的账户",
+  "Public key": "公钥",
+  "Public key copied": "公钥已复制",
+  "Reachable and writable.": "可访问且可写入。",
+  "Read & write": "读取和写入",
+  "Removing local data…": "正在移除本地数据…",
+  Repulsion: "斥力",
+  "Requesting sync…": "正在请求同步…",
+  reset: "重置",
+  "Reset view to the selected object and its direct relations":
+    "将视图重置为所选对象及其直接关系",
+  "Resume sync": "恢复同步",
+  "Retry cleanup": "重试清理",
+  "Retry logout": "重试退出登录",
+  "Retry status": "重试获取状态",
+  "Review and enable": "检查并启用",
+  "Review conflicts": "检查冲突",
+  "Review provider": "检查提供商",
+  "Runtime API": "运行时 API",
+  "Runtime API setting saved.": "运行时 API 设置已保存。",
+  Security: "安全",
+  "Server Name": "服务器名称",
+  "Server URL": "服务器 URL",
+  "Server settings saved.": "服务器设置已保存。",
+  "server credentials": "服务器凭据",
+  Sessions: "会话",
+  "Set up SSO": "设置 SSO",
+  "Settings for {name}": "{name} 的设置",
+  "Shell commands": "Shell 命令",
+  "show {count} more": "再显示 {count} 项",
+  "Sign in to unlock": "登录以解锁",
+  "Sign in with Google": "使用 Google 登录",
+  "Sign in with SSO": "使用 SSO 登录",
+  "Sign out everywhere": "退出所有会话",
+  "Sign-in button": "登录按钮",
+  "Sign-in button label": "登录按钮文字",
+  "Sign-in failed.": "登录失败。",
+  "Sign-in failed. Please try again.": "登录失败，请重试。",
+  "Sign-in interrupted": "登录已中断",
+  "Space settings": "空间设置",
+  "Start new sign-in": "重新登录",
+  Status: "状态",
+  "Status unavailable": "状态不可用",
+  Stop: "停止",
+  "Stop failed": "停止失败",
+  Subject: "主体",
+  "Suppress edge labels on the canvas": "在画布上隐藏连线标签",
+  "Sync engine did not respond": "同步引擎没有响应",
+  "Test identity": "测试身份",
+  "Test provider sign-in": "测试提供商登录",
+  "to the graph": "到关系图",
+  Unavailable: "不可用",
+  unknown: "未知",
+  Unknown: "未知",
+  Unlock: "解锁",
+  "Unlock local data": "解锁本地数据",
+  "User created.": "用户已创建。",
+  "User deleted.": "用户已删除。",
+  "User permissions": "用户权限",
+  "User settings": "用户设置",
+  "Working…": "处理中…",
+  "Workspace domain": "Workspace 域名",
+  Yes: "是",
+  "You are signed out": "你已退出登录",
+  "Zoom in": "放大",
+  "Zoom out": "缩小",
+  "(no snippet)": "（无摘要）",
+  "{count} more": "还有 {count} 项",
+  "{name} already exists": "{name} 已存在",
+  "Center pull": "中心引力",
+  "Follow every enabled relation outward until no ghosts remain":
+    "向外展开所有已启用的关系，直到不再有虚影节点",
+  "Hide nodes with no visible incoming or outgoing relation":
+    "隐藏没有可见传入或传出关系的节点",
+  Repository: "仓库",
+  "Sync now": "立即同步",
+
+  Advanced: "高级",
+  "Balanced — about 2 minutes": "均衡 — 约 2 分钟",
+  "Every 5 minutes": "每 5 分钟",
+  "Every minute": "每分钟",
+  General: "常规",
+  Hourly: "每小时",
+  "No git remote is configured for this space yet.":
+    "此空间尚未配置 Git 远程仓库。",
+  "Only when this space changes": "仅当此空间发生更改时",
+  "Relaxed — about 5 minutes": "宽松 — 约 5 分钟",
+  "Responsive — about 30 seconds": "响应迅速 — 约 30 秒",
+  Runtimes: "运行时",
+  Server: "服务器",
+  "The credentials don't have access to the remote.":
+    "凭据没有访问远程仓库的权限。",
+  "The push was rejected — the remote has changes this space doesn't have yet.":
+    "推送被拒绝 — 远程包含此空间还没有的更改。",
+  "The remote already contains history unrelated to this space.":
+    "远程已包含与此空间无关的历史。",
+
   // 多空间管理、登录与首次设置
   Sections: "分区",
   Spaces: "空间",
@@ -302,6 +515,227 @@ export const zh: Record<string, string> = {
   "prefix is required": "必须填写前缀",
   "folder is required": "必须填写文件夹",
 
+  "A deploy key only works over SSH. Use an SSH connection URL or choose Use server credentials for an HTTPS repository.":
+    "部署密钥只能通过 SSH 使用。请改用 SSH 连接 URL，或为 HTTPS 仓库选择“使用服务器凭据”。",
+  "A saved provider configuration is {state}.": "已保存的提供商配置{state}。",
+  "Add SSO user": "添加 SSO 用户",
+  "Add key to repository with write access": "将密钥添加到仓库并授予写入权限",
+  "Admin settings": "管理设置",
+  "Advanced connection address": "高级连接地址",
+  "All sessions signed out.": "已退出所有会话。",
+  "Allow the sign-in window to open so this browser can securely unlock the space.":
+    "请允许打开登录窗口，以便此浏览器安全地解锁该空间。",
+  "Anyone can read this space without signing in. Page history and revisions stay members-only.":
+    "任何人无需登录即可读取此空间；页面历史和修订仍仅限成员访问。",
+  "Anyone on the internet can read AND EDIT this space without signing in. Only use for auth-proxy or VPN deployments.":
+    "互联网上的任何人都无需登录即可读取并编辑此空间。仅用于认证代理或 VPN 部署。",
+  "API token created.": "API 令牌已创建。",
+  "API token revoked.": "API 令牌已撤销。",
+  "Callback URL": "回调 URL",
+  "Central login": "中央登录",
+  "Central login URL": "中央登录 URL",
+  "Change automatic commit frequency in revisions settings":
+    "在修订设置中更改自动提交频率",
+  "Check and enable": "检查并启用",
+  "Check remote changes": "检查远程更改",
+  "Checked {url} using {auth} at {time}.":
+    "已于 {time} 使用 {auth} 检查 {url}。",
+  "Checking hostname…": "正在检查主机名…",
+  "Choose Managed above and save to connect a Git repository.":
+    "请在上方选择“托管”并保存，以连接 Git 仓库。",
+  "Choose a passphrase for local data in this browser.":
+    "为此浏览器中的本地数据设置口令。",
+  "Client ID": "客户端 ID",
+  "Client secret": "客户端密钥",
+  "Commit frequency": "提交频率",
+  "Complete sign-in in the test window. Your administrator session stays signed in.":
+    "请在测试窗口中完成登录。你的管理员会话会保持登录状态。",
+  "Confirm disable": "确认禁用",
+  "Confirm passphrase": "确认口令",
+  "Confirm the public origin for server management and sign-in.":
+    "确认用于服务器管理和登录的公共源地址。",
+  "Connect a Git repository": "连接 Git 仓库",
+  "Connect a sign-in provider": "连接登录提供商",
+  "Connect repository": "连接仓库",
+  "Connected, but the credentials don't have write access.":
+    "已连接，但凭据没有写入权限。",
+  "Connection applied. Sync is queued; its result will appear below.":
+    "连接已应用，同步已排队；结果会显示在下方。",
+  "Connection check": "连接检查",
+  "Connection removed.": "连接已移除。",
+  "Continue setup": "继续设置",
+  "Copy failed. Select and copy the callback URL above.":
+    "复制失败。请手动选择并复制上方回调 URL。",
+  "Could not copy. Select and copy the public key above.":
+    "无法复制。请手动选择并复制上方公钥。",
+  "Could not reach the remote host.": "无法连接远程主机。",
+  "Could not refresh space settings: {error}": "无法刷新空间设置：{error}",
+  "Could not remove all local data.": "无法移除全部本地数据。",
+  "Create a Web application OAuth client in Google Cloud and add the callback below as an authorized redirect URI. Configure the consent screen for your Workspace organization.":
+    "在 Google Cloud 中创建 Web 应用 OAuth 客户端，并将下方回调地址添加为已授权的重定向 URI。为你的 Workspace 组织配置同意屏幕。",
+  "Create a confidential OIDC client using Authorization Code with PKCE and the openid, email, and profile scopes. Register this exact callback URL.":
+    "创建一个使用授权码 + PKCE 流程的机密 OIDC 客户端，并启用 openid、email 和 profile 作用域。注册下面这个完全一致的回调 URL。",
+  "Custom ({quiet} / {max})": "自定义（{quiet} / {max}）",
+  "Deploy key for this space": "此空间的部署密钥",
+  "Disable SSO and revoke its browser sessions? Local accounts remain available.":
+    "要禁用 SSO 并撤销其浏览器会话吗？本地账户仍可继续使用。",
+  "Disabled in Server settings.": "已在服务器设置中禁用。",
+  "Discard this connection draft and leave? The active connection will stay unchanged.":
+    "要放弃此连接草稿并离开吗？当前生效的连接将保持不变。",
+  "Discard your unsaved space settings and leave?":
+    "要放弃未保存的空间设置并离开吗？",
+  "Draft discarded.": "草稿已放弃。",
+  "Enable SSO": "启用 SSO",
+  "Enable an SSO provider to add SSO users.":
+    "请先启用 SSO 提供商，然后才能添加 SSO 用户。",
+  "Enable sync": "启用同步",
+  "Encryption is already enabled in this browser. Keep it enabled to preserve your existing local data. Synchronize and export your data before changing encryption mode.":
+    "此浏览器已启用加密。请保持启用状态以保留现有本地数据。更改加密模式前，请先同步并导出你的数据。",
+  "Encryption is completed when you open a space on this device.":
+    "在此设备上打开空间时才会完成加密。",
+  "Enter the original local passphrase to unlock this browser's data.":
+    "请输入原始本地口令以解锁此浏览器的数据。",
+  "Finish or cancel Git setup below before changing revision mode.":
+    "请先完成或取消下方的 Git 设置，然后再更改修订模式。",
+  "For added security, leave shell off unless this space needs to run server commands.":
+    "为增强安全性，除非此空间需要运行服务器命令，否则请保持 Shell 关闭。",
+  "Git sync requires automatic revisions.": "Git 同步需要启用自动修订。",
+  "Google Workspace": "Google Workspace",
+  "If you added its public key to the repository, remove that unused key there.":
+    "如果你已将它的公钥添加到仓库，请在该仓库中移除这个未使用的密钥。",
+  "It stays on this device and is separate from your provider account.":
+    "它只保存在此设备上，与你的提供商账户无关。",
+  "Local accounts can always sign in with a username and password.":
+    "本地账户始终可以使用用户名和密码登录。",
+  "Local accounts remain available. SSO accounts must be added by an administrator.":
+    "本地账户仍可使用。SSO 账户必须由管理员添加。",
+  "Local changes are pushed after an automatic commit. Remote changes are checked {when}.":
+    "本地更改会在自动提交后推送。远程更改的检查时机：{when}。",
+  "Local space data has been removed from this browser.":
+    "已从此浏览器中移除本地空间数据。",
+  'Memory usage is an estimate. "Stop" stops the client, "Reset" stops and deletes the index. The next Runtime API request can start a new runtime.':
+    "内存用量为估计值。“停止”会停止客户端，“重置”会停止并删除索引。下一次运行时 API 请求可以启动新的运行时。",
+  "No periodic remote checks. Each sync after a local commit still fetches and merges before pushing.":
+    "不进行定期远程检查。每次本地提交后的同步仍会先拉取并合并，然后再推送。",
+  "No successful sync recorded since server start":
+    "服务器启动以来没有成功同步的记录",
+  "Nobody can write, including admins.": "任何人都无法写入，包括管理员。",
+  "Note: write members can also author scripts (Space Lua, install libraries and plugs) that run for anyone who opens this space.":
+    "注意：具有写入权限的成员还可以编写脚本（Space Lua、安装库和插件），这些脚本会为打开此空间的任何人运行。",
+  "Only accounts added by an administrator can sign in.":
+    "只有管理员添加的账户才能登录。",
+  "Open sign-in test window": "打开登录测试窗口",
+  "Open this space and choose Git: Review conflicts to resolve all {count} files. Editing text markers away resumes sync automatically.":
+    "打开此空间并选择“Git：检查冲突”，以解决全部 {count} 个文件。将文本标记编辑掉后会自动恢复同步。",
+  "Open this test from the administrator’s Authentication page.":
+    "请从管理员的“认证”页面打开此测试。",
+  "OpenID Connect": "OpenID Connect",
+  "Paste a repository page URL or an SSH URL.": "粘贴仓库页面 URL 或 SSH URL。",
+  "Remove connection": "移除连接",
+  "Remove this connection and stop syncing? Your files and revision history will be kept. If you added a deploy key at the Git provider, remove it there separately.":
+    "要移除此连接并停止同步吗？你的文件和修订历史会保留。如果你在 Git 提供商处添加了部署密钥，请在那里单独移除。",
+  "Remove this space from the server. Files on disk are kept.":
+    "从服务器移除此空间，磁盘上的文件会保留。",
+  "Replace the connected provider and revoke its SSO browser sessions. Existing accounts will need explicit identity review.":
+    "替换已连接的提供商并撤销其 SSO 浏览器会话。现有账户需要重新进行身份核验。",
+  "Repository not found — or it's private and the credentials in use don't have access. A wrong URL and missing access look identical from outside.":
+    "未找到仓库 — 或者它是私有仓库，而当前凭据没有访问权限。从外部看，URL 错误与权限不足的表现完全相同。",
+  "Repository reachable. Push preflight passed. The first sync will confirm whether repository rules permit a real push.":
+    "仓库可访问，推送预检通过。首次同步将确认仓库规则是否允许实际推送。",
+  "Save and test sign-in": "保存并测试登录",
+  "Saved secret — leave blank to keep": "已保存的密钥 — 留空表示保持不变",
+  "Set revisions to Managed": "将修订设为“托管”",
+  "Sign in again to unlock local data with your password. Existing local data will be preserved.":
+    "请重新登录，用密码解锁本地数据。现有本地数据会保留。",
+  'Sign out every browser session and connected app for "{username}"?':
+    "要退出“{username}”的所有浏览器会话和已连接应用吗？",
+  'Sign out everywhere for your own account "{username}"? You will be logged out immediately.':
+    "要退出你自己账号“{username}”的所有会话吗？你会立即退出登录。",
+  "Sign-in requires this verified Google Workspace organization.":
+    "登录要求属于此已验证的 Google Workspace 组织。",
+  "SilverBullet uses only this space's key. Add its public key to the repository with write access.":
+    "SilverBullet 仅使用此空间的密钥。请将其公钥添加到仓库并授予写入权限。",
+  "SSO disabled.": "SSO 已禁用。",
+  "SSO enabled.": "SSO 已启用。",
+  "SSO is disabled.": "SSO 已禁用。",
+  "SSO is enabled.": "SSO 已启用。",
+  "SSO requires HTTPS or localhost. Sign in with a local username and password when using HTTP.":
+    "SSO 需要 HTTPS 或 localhost。通过 HTTP 访问时请使用本地用户名和密码登录。",
+  "SSO uses a separate passphrase to unlock encrypted data on this device.":
+    "SSO 使用单独的口令来解锁此设备上的加密数据。",
+  "Status unavailable. The last successful check below may be out of date.":
+    "状态不可用。下方上次成功检查的结果可能已过期。",
+  "Synchronization did not finish. Retry logout, or force logout to discard unsynchronized edits.":
+    "同步尚未完成。请重试退出登录，或强制退出登录并丢弃未同步的修改。",
+  "The address for server management and sign-in.":
+    "用于服务器管理和登录的地址。",
+  "The connection or revision history changed since this check. Check the connection again; if settings were changed elsewhere, cancel and reopen.":
+    "自上次检查以来，连接或修订历史已发生变化。请重新检查连接；如果设置在其他位置被修改，请取消后重新打开。",
+  "The connection test failed.": "连接测试失败。",
+  "The provider test failed. Check the settings and try again.":
+    "提供商测试失败。请检查设置后重试。",
+  "The remote has commits this space doesn't have yet — sync will pull them first before it can push.":
+    "远程包含此空间还没有的提交 — 同步会先拉取它们，然后再推送。",
+  "The saved configuration passed its sign-in test.":
+    "已保存的配置通过了登录测试。",
+  "The test expired. Start a new sign-in test.":
+    "测试已过期。请重新开始登录测试。",
+  "The unlock attempt expired. Sign in again to retry.":
+    "解锁尝试已过期。请重新登录后重试。",
+  "The unlock window closed before completion. Sign in again to retry.":
+    "解锁窗口在完成前被关闭。请重新登录后重试。",
+  "These histories are unrelated. Combining them keeps both histories and may produce page conflicts.":
+    "这些历史互不相关。合并它们会保留两份历史，并可能产生页面冲突。",
+  "This overrides the repository field. Include any custom SSH username or port here.":
+    "此设置会覆盖仓库字段。如有自定义 SSH 用户名或端口，请在此填写。",
+  "This page lists currently active Runtime API users.":
+    "此页面列出当前活跃的运行时 API 使用者。",
+  "This shares this space's committed history, including previous page contents.":
+    "这会共享此空间的提交历史，包括以往的页面内容。",
+  "Use an ASCII DNS name or canonical IPv4 address, optionally followed by a port from 1 to 65535.":
+    "请使用 ASCII DNS 名称或标准 IPv4 地址，可选地附加 1 到 65535 之间的端口。",
+  "Use an exact connection URL": "使用精确的连接 URL",
+  "Use server credentials": "使用服务器凭据",
+  "Use the public HTTPS origin configured for central login on this server.":
+    "使用为此服务器上的中央登录配置的公共 HTTPS 源地址。",
+  "Uses the primary URL configured under Admin → Server.":
+    "使用在“管理 → 服务器”中配置的主 URL。",
+  "Uses the server's existing Git credentials and configuration. Sync still runs automatically. This advanced option requires credentials to be set up on the server.":
+    "使用服务器现有的 Git 凭据和配置。同步仍会自动运行。此高级选项要求先在服务器上配置好凭据。",
+  "Write access is suspended while this space is frozen. Checked permissions are kept for when it is unfrozen.":
+    "此空间冻结期间写入权限暂停。已勾选的权限会保留，待解冻后恢复。",
+  "awaiting a successful sign-in test": "等待成功的登录测试",
+  "ready for review": "可供检查",
+
+  "Another logout is already in progress.": "另一个退出登录流程正在进行中。",
+  "Bottom panel": "底部面板",
+  "Bottom of page": "页面底部",
+  "Could not save edits.": "无法保存修改。",
+  "Download Remote repository": "下载远程仓库版本",
+  "Download This space": "下载此空间版本",
+  "Git conflicts": "Git 冲突",
+  "Git status": "Git 状态",
+  "Keep Remote repository": "保留远程仓库版本",
+  "Keep This space": "保留此空间版本",
+  "Keep deletion": "保留删除",
+  "Keep edited version": "保留已编辑版本",
+  "Left sidebar": "左侧栏",
+  "Modal window": "模态窗口",
+  "No unresolved Git conflicts. Open Git status for sync progress.":
+    "没有未解决的 Git 冲突。打开“Git 状态”查看同步进度。",
+  "Re-authentication required, redirecting...": "需要重新认证，正在跳转…",
+  "Right sidebar": "右侧栏",
+  "Search commit message or author": "搜索提交信息或作者",
+  "Shown as: {placement}. Change placement":
+    "当前显示位置：{placement}。更改位置",
+  "Sync failed — check the space's git settings.":
+    "同步失败 — 请检查此空间的 Git 设置。",
+  "This editor is open for recovery after sign-out.":
+    "此编辑器处于退出登录后的恢复状态。",
+  "Top of page": "页面顶部",
+  "View changes": "查看更改",
+  "View commit": "查看提交",
+
   // 导航器与修订预览
   "This segment is unavailable right now": "此分段当前不可用",
   "This selection is unavailable right now": "此选项当前不可用",
@@ -314,6 +748,8 @@ export const zh: Record<string, string> = {
   Content: "内容",
   "Preview mode": "预览模式",
   "Could not load full content.": "无法加载完整内容。",
+  "Could not load line diff.": "无法加载此行差异。",
+  "No changes touch this line.": "此行没有变更。",
   "Restored revision {revision}": "已恢复修订 {revision}",
   "Restored {page} as it was before {revision}":
     "已将 {page} 恢复到 {revision} 之前的状态",
@@ -327,6 +763,34 @@ export const zh: Record<string, string> = {
   "No diff for this commit.": "此提交没有差异。",
   "Nothing uncommitted for this page.": "此页面没有未提交的更改。",
   Space: "空间",
+
+  "and save to connect a repository.": "并保存以连接仓库。",
+  "Changes waiting — local edits await an automatic commit":
+    "有更改待处理 — 本地修改等待自动提交",
+  "Changes waiting — {pending} outgoing, {incoming} incoming":
+    "有更改待处理 — 传出 {pending}，传入 {incoming}",
+  Disconnected: "未连接",
+  "Git sync requested": "已请求 Git 同步",
+  "Last sync succeeded; pending changes are not known":
+    "上次同步成功；待处理的更改未知",
+  "Sync needs attention": "同步需要处理",
+  "Sync paused": "同步已暂停",
+  "Sync paused.": "同步已暂停。",
+  "Sync paused — {reason}": "同步已暂停 — {reason}",
+  "Sync paused — {reason}.": "同步已暂停 — {reason}。",
+  "Sync paused — 1 page has conflicting changes.":
+    "同步已暂停 — 1 个页面存在冲突更改。",
+  "Sync paused — {count} pages have conflicting changes.":
+    "同步已暂停 — {count} 个页面存在冲突更改。",
+  "Sync resumed.": "同步已恢复。",
+  "Syncing space": "正在同步空间",
+  "Syncing…": "正在同步…",
+  "Up to date · {time}": "已是最新 · {time}",
+  "View Git status": "查看 Git 状态",
+  "Waiting for the first successful sync": "等待首次成功同步",
+  "when this space changes": "此空间发生更改时",
+  "{count} files need conflict resolution": "{count} 个文件需要解决冲突",
+  "deploy key {fingerprint}": "部署密钥 {fingerprint}",
 
   // 配置管理器
   Configuration: "配置",

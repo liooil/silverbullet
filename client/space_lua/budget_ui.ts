@@ -1,3 +1,4 @@
+import { t } from "../i18n.ts";
 import { KEEP_GOING_MS, type LuaBudget } from "./budget.ts";
 
 export type BudgetNotifier = {
@@ -34,7 +35,7 @@ export function offerStopNotification(
         },
       },
       {
-        name: "Keep going",
+        name: t("Keep going"),
         run: () => {
           budget.busyLimitMs = budget.busyMs + KEEP_GOING_MS;
           // Resetting to 0 would restore the 500ms first-yield threshold,

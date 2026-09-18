@@ -1,4 +1,5 @@
 import { datastore, editor } from "@silverbulletmd/silverbullet/syscalls";
+import { t } from "../../i18n.ts";
 import { planMove, withExpanded } from "../../../plug-api/ui/tree_model.ts";
 import type { NavigatorEngine } from "./engine.ts";
 import { expansionKey } from "./expansion.ts";
@@ -86,7 +87,10 @@ export function createTreeCommands({
     );
     if (plan.kind === "none") return;
     if (plan.kind === "collision") {
-      await editor.flashNotification(`${plan.newName} already exists`, "error");
+      await editor.flashNotification(
+        t("{name} already exists").replace("{name}", plan.newName),
+        "error",
+      );
       return;
     }
     try {

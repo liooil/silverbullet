@@ -1,5 +1,6 @@
 import { Alert, Button, Input, Field } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useState } from "preact/hooks";
+import { t } from "../../i18n.ts";
 import { adminApi, formatApiError } from "../api.ts";
 import { SaveConfirmation, useNotification } from "../notifications.tsx";
 import { updateServerName } from "../server_name.ts";
@@ -48,7 +49,7 @@ export function ServerSettingsView({
       setServerName(value.serverName);
       updateServerName(value.serverName);
       setPrimaryUrl(value.primaryUrl);
-      notify("Server settings saved.");
+      notify(t("Server settings saved."));
       if (new URL(value.primaryUrl).origin !== location.origin) {
         location.href = `${value.primaryUrl}${serviceBase()}/.dashboard/admin?section=server`;
       }
@@ -62,7 +63,7 @@ export function ServerSettingsView({
   return (
     <div>
       {error && <Alert variant="error">{error}</Alert>}
-      {!config && !error && <p>Loading…</p>}
+      {!config && !error && <p>{t("Loading…")}</p>}
       {config && (
         <form
           onSubmit={(event) => {
@@ -71,7 +72,7 @@ export function ServerSettingsView({
           }}
         >
           <SaveConfirmation scope="server" />
-          <Field label="Server Name">
+          <Field label={t("Server Name")}>
             <Input
               id="server-name"
               required
@@ -81,8 +82,8 @@ export function ServerSettingsView({
             />
           </Field>
           <Field
-            label="Primary URL"
-            hint="The address for server management and sign-in."
+            label={t("Primary URL")}
+            hint={t("The address for server management and sign-in.")}
           >
             <Input
               id="server-primary-url"
@@ -96,7 +97,7 @@ export function ServerSettingsView({
           </Field>
 
           <Button type="submit" variant="primary" disabled={busy}>
-            Save
+            {t("Save")}
           </Button>
         </form>
       )}

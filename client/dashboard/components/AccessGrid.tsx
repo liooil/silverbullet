@@ -33,16 +33,16 @@ export function AccessGrid({
 }) {
   return (
     <div class="sb-access-grid-scroll">
-      <table class="sb-access-grid" aria-label="User permissions">
+      <table class="sb-access-grid" aria-label={t("User permissions")}>
         <thead>
           <tr>
-            <th scope="col">User</th>
+            <th scope="col">{t("User")}</th>
             {PERMISSIONS.map(({ role, label }) => (
               <th scope="col" key={role}>
                 {t(label)}
               </th>
             ))}
-            <th scope="col">Runtime API</th>
+            <th scope="col">{t("Runtime API")}</th>
           </tr>
         </thead>
         <tbody>
@@ -78,7 +78,7 @@ export function AccessGrid({
                   ))}
                   <td>
                     <Checkbox
-                      aria-label={`${username}: Runtime API`}
+                      aria-label={`${username}: ${t("Runtime API")}`}
                       checked={
                         !frozen &&
                         level >= 1 &&

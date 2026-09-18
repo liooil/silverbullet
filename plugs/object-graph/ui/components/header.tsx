@@ -1,4 +1,5 @@
 import { editor } from "@silverbulletmd/silverbullet/syscalls";
+import { t } from "../../../../client/i18n.ts";
 import { Button, Checkbox } from "@silverbulletmd/silverbullet/ui";
 
 type Props = {
@@ -22,11 +23,11 @@ export function Header({
 }: Props) {
   return (
     <header class="gv-header">
-      <h1 class="gv-header-title">Object Graph</h1>
+      <h1 class="gv-header-title">{t("Object Graph")}</h1>
       <div class="gv-header-actions">
         <label
           class="gv-header-toggle"
-          title="Suppress edge labels on the canvas"
+          title={t("Suppress edge labels on the canvas")}
         >
           <Checkbox
             checked={hideEdgeLabels}
@@ -36,11 +37,11 @@ export function Header({
               )
             }
           />
-          Hide labels
+          {t("Hide labels")}
         </label>
         <label
           class="gv-header-toggle"
-          title="Hide nodes with no visible incoming or outgoing relation"
+          title={t("Hide nodes with no visible incoming or outgoing relation")}
         >
           <Checkbox
             checked={hideOrphans}
@@ -48,25 +49,29 @@ export function Header({
               onToggleHideOrphans((e.currentTarget as HTMLInputElement).checked)
             }
           />
-          Hide orphans
+          {t("Hide orphans")}
         </label>
         <Button
-          title="Follow every enabled relation outward until no ghosts remain"
+          title={t(
+            "Follow every enabled relation outward until no ghosts remain",
+          )}
           disabled={ghostCount === 0}
           onClick={onExpandAll}
         >
-          Expand all
+          {t("Expand all")}
         </Button>
         <Button
-          title="Reset view to the selected object and its direct relations"
+          title={t(
+            "Reset view to the selected object and its direct relations",
+          )}
           onClick={onCollapseAll}
         >
-          Focus
+          {t("Focus")}
         </Button>
         <Button
           variant="icon"
           class="gv-close-button"
-          title="Close (Esc)"
+          title={t("Close (Esc)")}
           onClick={() => editor.hidePanel("modal")}
         >
           ×

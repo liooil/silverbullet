@@ -59,6 +59,7 @@ import { DataStoreMQ } from "./data/mq.datastore.ts";
 import { ObjectIndex } from "./data/object_index.ts";
 import { MainUI } from "./editor_ui.tsx";
 import { setGitSyncStreamConnected } from "./git_sync_status.ts";
+import { t } from "./i18n.ts";
 import { isValidEditor } from "./lib/command_filters.ts";
 import { isMobileDevice } from "./lib/mobile.ts";
 import { timedSpan } from "./lib/perf.ts";
@@ -540,7 +541,7 @@ export class Client {
             .reloadPageContent(originLabel(origin))
             .catch(console.error);
         } else {
-          this.ui.flashNotification("Document changed elsewhere, reloading");
+          this.ui.flashNotification(t("Document changed elsewhere, reloading"));
           void this.reloadEditor();
         }
       },
@@ -615,7 +616,7 @@ export class Client {
       if (!isNewProblem) return;
       this.flashSyncNotification(SYNC_CONFLICT(state.paths.length), [
         {
-          name: "Review conflicts",
+          name: t("Review conflicts"),
           run: () => {
             void this.openNavigatorView("std.gitConflicts");
           },
@@ -627,7 +628,7 @@ export class Client {
       if (!isNewProblem) return;
       this.flashSyncNotification(SYNC_ERROR, [
         {
-          name: "View Git status",
+          name: t("View Git status"),
           run: () => {
             void this.openNavigatorView("std.gitStatus");
           },
@@ -639,7 +640,7 @@ export class Client {
       if (!isNewProblem) return;
       this.flashSyncNotification(SYNC_PAUSED(state.reason), [
         {
-          name: "View Git status",
+          name: t("View Git status"),
           run: () => {
             void this.openNavigatorView("std.gitStatus");
           },
@@ -1446,7 +1447,7 @@ export class Client {
       }
       case "auth-error": {
         if (logoutInProgress()) break;
-        alert(message.message);
+        alert(t(message.message));
         if (
           !message.actionOrRedirectHeader ||
           message.actionOrRedirectHeader === "reload"
