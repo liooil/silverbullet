@@ -25,6 +25,8 @@ type ProviderMode = "google" | "oidc";
 
 export type ProviderStatus = {
   primaryUrl?: string | null;
+  /** Server-reported callback path; falls back to the upstream default. */
+  callbackPath?: string | null;
   revision: number;
   enabled: boolean;
   active: ProviderConfig | null;
@@ -86,7 +88,7 @@ export function OidcWizard({
   const popup = useRef<Window | null>(null);
   const testProof = useRef<{ id: string; proof: string; origin: string }>();
   const mounted = useRef(true);
-  const callbackUrl = `${config.centralOrigin.replace(/\/+$/, "")}${serviceBase()}/.auth/central/oidc/callback`;
+  const callbackUrl = `${config.centralOrigin.replace(/\/+$/, "")}${serviceBase()}${status.callbackPath ?? "/.auth/central/oidc/callback"}`;
   const replacement =
     !!status.active &&
     (status.active.issuer !== config.issuer ||

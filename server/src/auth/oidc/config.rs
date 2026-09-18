@@ -1,5 +1,28 @@
 use serde::{Deserialize, Serialize};
 
+/// Path of the central-login OIDC callback, relative to the deployment base
+/// path. Upstream registers `{central_origin}/.auth/central/oidc/callback`;
+/// `SB_OIDC_CALLBACK_PATH` overrides it for providers that already have a
+/// different redirect URI registered (e.g. a pre-existing `/.auth/oidc/callback`
+/// client that cannot be reconfigured).
+pub const CALLBACK_PATH_ENV: &str = "SB_OIDC_CALLBACK_PATH";
+pub const DEFAULT_CALLBACK_PATH: &str = "/.auth/central/oidc/callback";
+
+/// The configured callback path, always with a leading `/`. An empty or
+/// whitespace-only value keeps the upstream default.
+pub fn callback_path() -> String {
+    let raw = std::env::var(CALLBACK_PATH_ENV).unwrap_or_default();
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return DEFAULT_CALLBACK_PATH.to_string();
+    }
+    if trimmed.starts_with('/') {
+        trimmed.to_string()
+    } else {
+        format!("/{trimmed}")
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderConfig {
@@ -40,9 +63,10 @@ impl ProviderConfig {
 
     pub fn callback_url(&self) -> String {
         format!(
-            "{}{}/.auth/central/oidc/callback",
+            "{}{}{}",
             self.central_origin,
-            crate::base_path::service_base()
+            crate::base_path::service_base(),
+            callback_path()
         )
     }
 

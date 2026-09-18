@@ -258,6 +258,10 @@ async fn status(State(state): State<Arc<CentralAuth>>, headers: HeaderMap) -> Re
     }
     let mut status = state.providers.public_json();
     status["primaryUrl"] = json!((state.primary_url)());
+    // The setup wizard shows this to the administrator, who registers it with
+    // the provider. It is deployment configuration (base path + callback path),
+    // not provider state, so it is reported even before a provider is saved.
+    status["callbackPath"] = json!(crate::auth::oidc::config::callback_path());
     if !status["active"].is_null() && state.active_provider().is_none() {
         status["enabled"] = json!(false);
     }
@@ -335,7 +339,8 @@ async fn disable(State(state): State<Arc<CentralAuth>>, headers: HeaderMap) -> R
 }
 
 pub fn router(state: Arc<CentralAuth>) -> Router {
-    Router::new()
+    let callback_path = crate::auth::oidc::config::callback_path();
+    let router = Router::new()
         .route("/.auth/central/public", get(public_config))
         .route("/.auth/central/profile", get(local_profile))
         .route("/.auth/central/logout", post(local_logout))
@@ -349,7 +354,15 @@ pub fn router(state: Arc<CentralAuth>) -> Router {
         .route("/.auth/central/oidc/callback", get(provider_callback))
         .route("/.auth/central/return", get(return_to_host))
         .route("/.auth/central/unlock", get(unlock_page))
-        .route("/.auth/central/resume", get(resume_context))
+        .route("/.auth/central/resume", get(resume_context));
+    // Providers whose registered redirect URI cannot be changed keep serving the
+    // callback at that path: the handler only reads the query and the origin.
+    let router = if callback_path == crate::auth::oidc::config::DEFAULT_CALLBACK_PATH {
+        router
+    } else {
+        router.route(&callback_path, get(provider_callback))
+    };
+    router
         .route(
             "/.dashboard/api/admin/authentication/test",
             post(test_provider),
@@ -443,11 +456,11 @@ async fn origin_guard(
         "/.auth/central/start"
             | "/.auth/central/login"
             | "/.auth/central/return"
-            | "/.auth/central/oidc/callback"
             | "/.auth/central/unlock"
             | "/.auth/central/signed-out"
             | "/.auth/central/public"
-    ) || path.starts_with("/.auth/central/assets/");
+    ) || path == crate::auth::oidc::config::callback_path()
+        || path.starts_with("/.auth/central/assets/");
     if !navigation && !crate::auth::browser_sessions::logout_allowed(request.headers()) {
         return error(StatusCode::FORBIDDEN, "Cross-origin request refused");
     }
