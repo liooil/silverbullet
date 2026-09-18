@@ -189,7 +189,8 @@ impl CentralAuth {
             now(),
         )?;
         Ok(format!(
-            "{origin}/.auth/central/return?code={code}&attempt={id}"
+            "{origin}{}/.auth/central/return?code={code}&attempt={id}",
+            crate::base_path::service_base()
         ))
     }
 
@@ -586,8 +587,9 @@ async fn start(
         },
     );
     let mut response = Redirect::to(&format!(
-        "{}/.auth/central/login?attempt={id}",
-        central_origin
+        "{}{}/.auth/central/login?attempt={id}",
+        central_origin,
+        crate::base_path::service_base()
     ))
     .into_response();
     cookie(
@@ -1021,8 +1023,10 @@ async fn return_to_host(
             },
         );
     }
-    let mut response =
-        Redirect::to(&format!("/.auth/central/unlock?resume={resume_id}")).into_response();
+    let unlock = crate::base_path::service_path(&format!(
+        "/.auth/central/unlock?resume={resume_id}"
+    ));
+    let mut response = Redirect::to(&unlock).into_response();
     let secs = state
         .authenticator
         .verify_browser_jwt(&jwt)
