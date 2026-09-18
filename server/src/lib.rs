@@ -5,6 +5,7 @@
 //! additional routes on top of it.
 
 pub mod auth;
+pub mod base_path;
 pub mod fs_guard;
 pub mod handlers;
 pub mod link_resolve;

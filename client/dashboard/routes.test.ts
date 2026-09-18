@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-// `routes.ts` computes DASHBOARD_BASE at module load from `document.baseURI`, so
-// the globals must exist BEFORE the module is imported. Static imports are
+// `routes.ts` computes DASHBOARD_BASE at module load from the injected service
+// base (`globalThis.__SB_SERVICE_BASE__`), so the global and the `location`
+// stub must be in place BEFORE the module is imported. Static imports are
 // hoisted above any beforeEach, hence the dynamic import in `load()` plus a
 // module-registry reset so each test gets a freshly evaluated copy.
-async function load(pathname: string, search = "") {
-  (globalThis as any).document = {
-    baseURI: "http://localhost:3000/.dashboard/",
-  };
+async function load(pathname: string, search = "", serviceBase = "") {
+  (globalThis as any).__SB_SERVICE_BASE__ = serviceBase;
   (globalThis as any).location = {
     origin: "http://localhost:3000",
     pathname,
@@ -26,11 +25,28 @@ beforeEach(() => {
 afterEach(() => {
   delete (globalThis as any).document;
   delete (globalThis as any).location;
+  delete (globalThis as any).__SB_SERVICE_BASE__;
 });
 
-test("DASHBOARD_BASE strips the trailing slash from the document base", async () => {
+test("DASHBOARD_BASE is the origin-root dashboard prefix without a service base", async () => {
   const { DASHBOARD_BASE } = await load("/.dashboard/");
   expect(DASHBOARD_BASE).toBe("/.dashboard");
+});
+
+test("DASHBOARD_BASE carries the injected service base", async () => {
+  const { DASHBOARD_BASE, dashboardUrl, parseDashboardRoute } = await load(
+    "/wiki/.dashboard/users",
+    "",
+    "/wiki",
+  );
+  expect(DASHBOARD_BASE).toBe("/wiki/.dashboard");
+  expect(dashboardUrl("/users")).toBe("/wiki/.dashboard/users");
+  expect(parseDashboardRoute()).toEqual({ screen: "users" });
+});
+
+test("DASHBOARD_BASE ignores a trailing slash on the injected base", async () => {
+  const { DASHBOARD_BASE } = await load("/wiki/.dashboard/", "", "/wiki/");
+  expect(DASHBOARD_BASE).toBe("/wiki/.dashboard");
 });
 
 test("dashboardUrl joins with exactly one slash", async () => {
@@ -205,6 +221,26 @@ test("Git connection has a dedicated space route", async () => {
     screen: "space-git",
     id: "notes team",
   });
+});
+
+test("safeDashboardDestination only accepts paths under the service-base dashboard", async () => {
+  const { safeDashboardDestination } = await load(
+    "/wiki/.dashboard/login",
+    "",
+    "/wiki",
+  );
+  expect(safeDashboardDestination("/wiki/.dashboard/users")).toBe(
+    "/wiki/.dashboard/users",
+  );
+  expect(safeDashboardDestination("/.dashboard/users")).toBe(undefined);
+  expect(safeDashboardDestination("/wiki/some-space/secret")).toBe(undefined);
+});
+
+test("loginUrl builds the login path under the service base", async () => {
+  const { loginUrl } = await load("/wiki/.dashboard/users", "?tab=2", "/wiki");
+  expect(loginUrl()).toBe(
+    "/wiki/.dashboard/login?next=%2Fwiki%2F.dashboard%2Fusers%3Ftab%3D2",
+  );
 });
 
 test("space sections have refreshable query routes", async () => {

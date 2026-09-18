@@ -192,7 +192,12 @@ async fn dashboard_origin(
             || origin.starts_with("https://") != crate::auth::is_secure_request(req.headers())
     }) {
         if req.method() == Method::GET && dashboard_ui_path(path) {
-            Redirect::temporary(&format!("{}{path}", primary.as_deref().unwrap())).into_response()
+            Redirect::temporary(&format!(
+                "{}{}{path}",
+                primary.as_deref().unwrap(),
+                crate::base_path::service_base()
+            ))
+            .into_response()
         } else {
             (StatusCode::FORBIDDEN, "Use the primary server origin").into_response()
         }
@@ -231,20 +236,28 @@ async fn dispatch(State(state): State<MainState>, mut req: Request) -> Response 
     let host = crate::auth::request_host(req.headers());
     let path = req.uri().path().to_string();
     if path.starts_with("/.spaces") {
-        return Redirect::temporary(crate::multi::dashboard::DASHBOARD_PREFIX).into_response();
+        let dashboard = crate::base_path::service_path(
+            crate::multi::dashboard::DASHBOARD_PREFIX,
+        );
+        return Redirect::temporary(&dashboard).into_response();
     }
     let Some((inst, prefix)) = table.resolve_main(&host, &path) else {
         if path == "/" {
             if state.dashboard_mounted && !table.claims_host(&host) {
-                return Redirect::temporary(crate::multi::dashboard::DASHBOARD_PREFIX)
-                    .into_response();
+                let dashboard = crate::base_path::service_path(
+                    crate::multi::dashboard::DASHBOARD_PREFIX,
+                );
+                return Redirect::temporary(&dashboard).into_response();
             }
             return (StatusCode::NOT_FOUND, "No space here").into_response();
         }
         return (
             StatusCode::NOT_FOUND,
             [(axum::http::header::CONTENT_TYPE, "text/html")],
-            "<html><body><h1>No space here</h1><p>Manage spaces in the <a href=\"/.dashboard\">Dashboard</a>.</p></body></html>",
+            format!(
+                "<html><body><h1>No space here</h1><p>Manage spaces in the <a href=\"{}\">Dashboard</a>.</p></body></html>",
+                crate::base_path::service_path(crate::multi::dashboard::DASHBOARD_PREFIX)
+            ),
         )
             .into_response();
     };

@@ -38,6 +38,18 @@ test("starts on the destination origin and preserves the requested page and encr
   );
   expect(target.searchParams.get("encrypt")).toBe("true");
 });
+
+test("central start carries the injected service base", async () => {
+  vi.stubGlobal("__SB_SERVICE_BASE__", "/wiki");
+  const replace = browser(true);
+  expect(await redirectToCentral("/Project")).toBe(true);
+  const target = new URL(replace.mock.calls[0][0]);
+  expect(target.origin).toBe("https://notes.test");
+  expect(target.pathname).toBe("/wiki/.auth/central/start");
+  expect(target.searchParams.get("destination")).toBe(
+    "https://notes.test/Project",
+  );
+});
 test("keeps existing local sign-in when central login is not configured", async () => {
   const replace = browser(false);
   expect(await redirectToCentral("/")).toBe(false);

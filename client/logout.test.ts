@@ -6,7 +6,11 @@ import {
   logoutBrowserSession,
 } from "./logout.ts";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  // deno-lint-ignore no-explicit-any
+  delete (globalThis as any).__SB_SERVICE_BASE__;
+});
 
 test("another tab saves its unsaved buffer before logout can revoke", async () => {
   const queued = new MemoryKvPrimitives();
@@ -143,6 +147,21 @@ test("force logout skips a failed save and does not wait for synchronization", a
   }, true);
   expect(fetcher).toHaveBeenCalledOnce();
   expect(location.href).toContain("signedOut=true");
+});
+
+test("logout destinations and the default endpoint carry the service base", async () => {
+  // `signedOutUrl` is captured at import time, so re-evaluate the module with
+  // the injected base already in place.
+  (globalThis as any).__SB_SERVICE_BASE__ = "/wiki";
+  vi.resetModules();
+  const { logoutBrowserSession: logoutWithBase } = await import("./logout.ts");
+  const fetcher = logoutEnvironment();
+  await logoutWithBase(async () => {}, true);
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect((fetcher.mock.calls[0] as unknown[])[0]).toBe(
+    "/wiki/.dashboard/api/logout",
+  );
+  expect(location.href).toBe("/wiki/.dashboard/login?signedOut=true");
 });
 
 test("a failed initiating editor save still prevents logout", async () => {

@@ -8,6 +8,7 @@ import {
 } from "@silverbulletmd/silverbullet/ui";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { adminApi, formatApiError } from "../api.ts";
+import { serviceBase } from "../../service_base.ts";
 
 export type ProviderConfig = {
   providerId?: string;
@@ -85,7 +86,7 @@ export function OidcWizard({
   const popup = useRef<Window | null>(null);
   const testProof = useRef<{ id: string; proof: string; origin: string }>();
   const mounted = useRef(true);
-  const callbackUrl = `${config.centralOrigin.replace(/\/+$/, "")}/.auth/central/oidc/callback`;
+  const callbackUrl = `${config.centralOrigin.replace(/\/+$/, "")}${serviceBase()}/.auth/central/oidc/callback`;
   const replacement =
     !!status.active &&
     (status.active.issuer !== config.issuer ||

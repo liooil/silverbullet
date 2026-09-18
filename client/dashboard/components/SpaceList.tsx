@@ -9,6 +9,7 @@ import { t } from "../../i18n.ts";
 import { api, formatApiError } from "../api.ts";
 import { bindingLabel, spaceEntryUrl } from "../bindings.ts";
 import { dashboardUrl } from "../routes.ts";
+import { servicePath } from "../../service_base.ts";
 import type { VisibleSpace } from "../types.ts";
 
 export function SpaceList({
@@ -73,7 +74,7 @@ export function SpaceList({
   useEffect(() => {
     const encrypt = !!localStorage.getItem("enableEncryption");
     const central = encrypt
-      ? fetch("/.auth/central/public").then(
+      ? fetch(servicePath("/.auth/central/public")).then(
           async (response) =>
             response.ok && !!(await response.json()).configured,
         )

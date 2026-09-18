@@ -264,11 +264,53 @@ pub async fn build_multi_stack(
         crate::VERSION.to_string(),
     )
     .merge(silverbullet_server::handlers::central_auth::router(central));
+    // `Router::layer` wraps only *matched* routes (axum applies it to the
+    // path/fallback routers individually), so a layer added there runs after
+    // path matching — too late to rewrite the URI. Nesting the whole router as
+    // the sole fallback of an empty router puts the rewrite in front of every
+    // match instead.
+    let router = axum::Router::new()
+        .fallback_service(router)
+        .layer(axum::middleware::from_fn(strip_service_base));
     let addr = format!("{}:{}", config.bind_host, config.port);
+    let base = silverbullet_server::base_path::service_base();
     let log = format!(
-        "SilverBullet multi-space server running: http://{addr} (Dashboard at /.dashboard)"
+        "SilverBullet multi-space server running: http://{addr} (Dashboard at {base}/.dashboard)"
     );
     Ok((router, log))
+}
+
+/// Strip the configured base path from service-level requests
+/// (`/wiki/.dashboard*`, `/wiki/.auth*`) so the origin-root route table applies.
+/// Space requests are left untouched: space bindings already carry their own
+/// prefix (e.g. a space bound to `/wiki/home` keeps living at `/wiki/home`).
+async fn strip_service_base(
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::http::uri::{PathAndQuery, Uri};
+    use silverbullet_server::base_path;
+
+    let base = base_path::service_base();
+    if !base.is_empty() {
+        let path = req.uri().path();
+        if let Some(rest) = path.strip_prefix(base.as_str()) {
+            if base_path::is_service_path(rest) {
+                let target = match req.uri().query() {
+                    Some(query) => format!("{rest}?{query}"),
+                    None => rest.to_string(),
+                };
+                if let Ok(path_and_query) = PathAndQuery::from_maybe_shared(target) {
+                    let mut parts = req.uri().clone().into_parts();
+                    parts.path_and_query = Some(path_and_query);
+                    if let Ok(uri) = Uri::from_parts(parts) {
+                        *req.uri_mut() = uri;
+                    }
+                }
+            }
+        }
+    }
+    next.run(req).await
 }
 
 pub(crate) async fn run_multi(

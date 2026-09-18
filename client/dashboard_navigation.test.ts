@@ -1,8 +1,13 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import {
   dashboardUrl,
   dashboardSessionRoutes,
 } from "./dashboard_navigation.ts";
+
+afterEach(() => {
+  // deno-lint-ignore no-explicit-any
+  delete (globalThis as any).__SB_SERVICE_BASE__;
+});
 
 const configured = async () =>
   new Response(
@@ -25,6 +30,24 @@ test("isolated space session operations stay on the space origin", async () => {
       endpoint: "/.auth/central/logout",
       method: "POST",
       destination: "/.auth/central/signed-out",
+    },
+  });
+});
+
+test("dashboard links and session routes carry the injected service base", async () => {
+  (globalThis as any).__SB_SERVICE_BASE__ = "/wiki";
+  expect(await dashboardUrl("/profile", configured)).toBe(
+    "https://dashboard.example.test/wiki/.dashboard/profile",
+  );
+  expect(
+    await dashboardUrl("", async () => new Response("", { status: 404 })),
+  ).toBe("/wiki/.dashboard");
+  expect(await dashboardSessionRoutes(configured)).toEqual({
+    profile: "/wiki/.auth/central/profile",
+    logout: {
+      endpoint: "/wiki/.auth/central/logout",
+      method: "POST",
+      destination: "/wiki/.auth/central/signed-out",
     },
   });
 });

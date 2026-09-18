@@ -14,6 +14,7 @@ import {
 import { AdminStep } from "./wizard/AdminStep.tsx";
 import { DoneStep } from "./wizard/DoneStep.tsx";
 import { SpaceStep } from "./wizard/SpaceStep.tsx";
+import { serviceBase } from "../../service_base.ts";
 
 type Step = "admin" | "space" | "done";
 
@@ -155,7 +156,9 @@ export function Wizard() {
       );
     case "done":
       return (
-        <DoneStep target={`${new URL(primaryUrl.trim()).origin}/.dashboard/`} />
+        <DoneStep
+          target={`${new URL(primaryUrl.trim()).origin}${serviceBase()}/.dashboard/`}
+        />
       );
   }
 }

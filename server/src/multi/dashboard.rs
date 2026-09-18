@@ -237,7 +237,11 @@ async fn handle_list(State(state): State<Arc<DashboardState>>, headers: HeaderMa
 async fn handle_shell(State(state): State<Arc<DashboardState>>) -> Response {
     let bundle = state.clone();
     match run_blocking(move || bundle.client_bundle.read_file(".client/dashboard.html")).await {
-        Ok((data, _)) => ([(header::CONTENT_TYPE, "text/html")], data).into_response(),
+        Ok((data, _)) => (
+            [(header::CONTENT_TYPE, "text/html")],
+            crate::base_path::decorate_shell(data, &format!("{DASHBOARD_PREFIX}/")),
+        )
+            .into_response(),
         Err(_) => (
             StatusCode::NOT_FOUND,
             "Dashboard UI not found in client bundle",

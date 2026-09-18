@@ -1,8 +1,6 @@
 import { SPACE_SECTIONS, type SpaceSection } from "./space_settings.ts";
-export const DASHBOARD_BASE = new URL(document.baseURI).pathname.replace(
-  /\/+$/,
-  "",
-);
+import { servicePath } from "../service_base.ts";
+export const DASHBOARD_BASE = servicePath("/.dashboard");
 
 export const ADMIN_SECTIONS = {
   server: "Server",

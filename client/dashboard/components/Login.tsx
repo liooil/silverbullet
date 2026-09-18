@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import { t } from "../../i18n.ts";
 import { api } from "../api.ts";
 import { LoginForm } from "./LoginForm.tsx";
+import { servicePath } from "../../service_base.ts";
 
 export function Login({
   onDone,
@@ -24,7 +25,8 @@ export function Login({
   useEffect(() => {
     if (signedOut) return;
     void redirectToCentral(
-      new URLSearchParams(location.search).get("next") || "/.dashboard/",
+      new URLSearchParams(location.search).get("next") ||
+        servicePath("/.dashboard/"),
     )
       .then((redirected) => {
         if (!redirected) setChecking(false);

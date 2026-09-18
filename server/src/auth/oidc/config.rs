@@ -39,7 +39,11 @@ impl ProviderConfig {
     }
 
     pub fn callback_url(&self) -> String {
-        format!("{}/.auth/central/oidc/callback", self.central_origin)
+        format!(
+            "{}{}/.auth/central/oidc/callback",
+            self.central_origin,
+            crate::base_path::service_base()
+        )
     }
 
     pub fn public_json(&self) -> serde_json::Value {

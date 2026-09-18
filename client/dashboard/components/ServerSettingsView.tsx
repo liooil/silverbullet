@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { adminApi, formatApiError } from "../api.ts";
 import { SaveConfirmation, useNotification } from "../notifications.tsx";
 import { updateServerName } from "../server_name.ts";
+import { serviceBase } from "../../service_base.ts";
 
 export function ServerSettingsView({
   onUnauthorized,
@@ -49,7 +50,7 @@ export function ServerSettingsView({
       setPrimaryUrl(value.primaryUrl);
       notify("Server settings saved.");
       if (new URL(value.primaryUrl).origin !== location.origin) {
-        location.href = `${value.primaryUrl}/.dashboard/admin?section=server`;
+        location.href = `${value.primaryUrl}${serviceBase()}/.dashboard/admin?section=server`;
       }
     } catch (error) {
       handleError(error);

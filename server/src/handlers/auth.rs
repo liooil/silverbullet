@@ -60,10 +60,10 @@ fn render_auth_page(
         account_managed => account_managed,
     };
     match env.render_str(&shell, ctx) {
-        Ok(rendered) => rendered.into_bytes(),
+        Ok(rendered) => crate::base_path::inject_service_base(rendered.into_bytes()),
         Err(err) => {
             tracing::error!("auth.html template render failed: {err}");
-            shell.into_owned().into_bytes()
+            crate::base_path::inject_service_base(shell.into_owned().into_bytes())
         }
     }
 }

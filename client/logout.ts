@@ -8,8 +8,9 @@ import {
   readLogoutState,
 } from "./logout_state.ts";
 import type { Client } from "./client.ts";
+import { servicePath } from "./service_base.ts";
 
-export const signedOutUrl = "/.dashboard/login?signedOut=true";
+export const signedOutUrl = servicePath("/.dashboard/login?signedOut=true");
 
 export type LogoutMessage = {
   type:
@@ -161,8 +162,8 @@ let initiatingLogout = false;
 function logoutDestination(localLockIncomplete = false): string {
   rememberLogoutForTab();
   const target =
-    readLogoutState()?.destination === "/.auth/central/signed-out"
-      ? "/.auth/central/signed-out"
+    readLogoutState()?.destination === servicePath("/.auth/central/signed-out")
+      ? servicePath("/.auth/central/signed-out")
       : signedOutUrl;
   return (
     target +
@@ -369,10 +370,13 @@ export async function logoutBrowserSession(
         );
       }
     }
-    const response = await fetch(route?.endpoint ?? "/.dashboard/api/logout", {
-      ...(route ? { method: route.method } : {}),
-      signal: AbortSignal.timeout(5000),
-    });
+    const response = await fetch(
+      route?.endpoint ?? servicePath("/.dashboard/api/logout"),
+      {
+        ...(route ? { method: route.method } : {}),
+        signal: AbortSignal.timeout(5000),
+      },
+    );
     if (!response.ok)
       throw new Error(
         "Could not log out. Your edits remain saved on this device.",

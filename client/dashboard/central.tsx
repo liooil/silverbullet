@@ -8,11 +8,19 @@ import { Alert, Button } from "@silverbulletmd/silverbullet/ui";
 import { LoginForm, type LoginValues } from "./components/LoginForm.tsx";
 import { CentralUnlock } from "./components/CentralUnlock.tsx";
 import { base64Decode, deriveEncryptionKey } from "./encryption.ts";
+import { servicePath } from "../service_base.ts";
 
 const prefix = "/.auth/central";
+
+/** Whether a destination pathname is the Dashboard base or a screen under it. */
+function isDashboardPath(pathname: string): boolean {
+  const base = servicePath("/.dashboard");
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
 async function request(path: string, body?: unknown) {
   const response = await fetch(
-    `${prefix}/${path}`,
+    `${servicePath(prefix)}/${path}`,
     body === undefined
       ? {}
       : {
@@ -92,9 +100,7 @@ function CentralLogin({ attempt }: { attempt: string }) {
 
   async function signIn(values: LoginValues, provider: boolean) {
     if (!context) return;
-    const dashboard = /^\/\.dashboard(?:\/|$)/.test(
-      new URL(context.destination).pathname,
-    );
+    const dashboard = isDashboardPath(new URL(context.destination).pathname);
     const popup =
       !provider && values.clientEncryption && !dashboard
         ? window.open("about:blank", "_blank", "popup,width=600,height=720")
@@ -197,7 +203,7 @@ function CentralLogin({ attempt }: { attempt: string }) {
           variant="primary"
           onClick={() => {
             const start = new URL(
-              "/.auth/central/start",
+              servicePath("/.auth/central/start"),
               new URL(context.destination).origin,
             );
             start.searchParams.set("destination", context.destination);
@@ -218,7 +224,7 @@ function CentralLogin({ attempt }: { attempt: string }) {
       clientEncryption
       initialClientEncryption={context.encrypt}
       clientEncryptionHint={
-        /^\/\.dashboard(?:\/|$)/.test(new URL(context.destination).pathname)
+        isDashboardPath(new URL(context.destination).pathname)
           ? "Encryption is completed when you open a space on this device."
           : "SSO uses a separate passphrase to unlock encrypted data on this device."
       }
@@ -234,7 +240,7 @@ render(
     <AuthHeader logo="assets/logo-dock-96x96.png" />
     <div class="center">
       <div class="flow floating-island">
-        {location.pathname === "/.auth/central/signed-out" ? (
+        {location.pathname === servicePath("/.auth/central/signed-out") ? (
           <SignedOut
             requireRevocation
             onContinue={() => {

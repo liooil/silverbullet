@@ -4,6 +4,8 @@ import { bindingLabel, spaceUrl } from "./bindings.ts";
 afterEach(() => {
   // deno-lint-ignore no-explicit-any
   delete (globalThis as any).location;
+  // deno-lint-ignore no-explicit-any
+  delete (globalThis as any).__SB_SERVICE_BASE__;
 });
 
 test('spaceUrl normalizes a bare-root prefix of "" to "/"', () => {
@@ -94,5 +96,20 @@ test("space entry preserves an explicitly configured destination port", async ()
   );
   expect(encrypted.searchParams.get("destination")).toBe(
     "https://notes.test:4100/work/",
+  );
+});
+
+test("space entry carries the service base into the central-login start URL", async () => {
+  (globalThis as any).location = {
+    port: "3000",
+    href: "https://login.sb.test:3000/wiki/.dashboard/",
+  };
+  (globalThis as any).__SB_SERVICE_BASE__ = "/wiki";
+  const { spaceEntryUrl } = await import("./bindings.ts");
+  const encrypted = new URL(spaceEntryUrl({ prefix: "/notes" }, true));
+  expect(encrypted.origin).toBe("https://login.sb.test:3000");
+  expect(encrypted.pathname).toBe("/wiki/.auth/central/start");
+  expect(encrypted.searchParams.get("destination")).toBe(
+    "https://login.sb.test:3000/notes/",
   );
 });

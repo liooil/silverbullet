@@ -1,3 +1,5 @@
+import { servicePath } from "./service_base.ts";
+
 export const logoutStateKey = "sb-logout-state";
 
 type LogoutState = {
@@ -60,9 +62,9 @@ export async function waitForLogout(): Promise<boolean> {
     if (state.revoked) {
       rememberLogoutForTab();
       location.replace(
-        state.destination === "/.auth/central/signed-out"
+        state.destination === servicePath("/.auth/central/signed-out")
           ? state.destination
-          : "/.dashboard/login?signedOut=true",
+          : servicePath("/.dashboard/login?signedOut=true"),
       );
       return false;
     }

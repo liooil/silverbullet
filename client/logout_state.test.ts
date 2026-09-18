@@ -10,6 +10,8 @@ import {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  // deno-lint-ignore no-explicit-any
+  delete (globalThis as any).__SB_SERVICE_BASE__;
 });
 
 test("a boot paused for logout restarts instead of resuming stale state after fast cleanup", async () => {
@@ -29,6 +31,22 @@ test("a boot paused for logout restarts instead of resuming stale state after fa
   await vi.advanceTimersByTimeAsync(100);
   expect(await boot).toBe(false);
   expect(reload).toHaveBeenCalledOnce();
+});
+
+test("a revoked session redirects under the injected service base", async () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  });
+  const replace = vi.fn();
+  vi.stubGlobal("location", { replace });
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).__SB_SERVICE_BASE__ = "/wiki";
+  setLogoutState("based", true);
+  expect(await waitForLogout()).toBe(false);
+  expect(replace).toHaveBeenCalledWith("/wiki/.dashboard/login?signedOut=true");
 });
 
 test("a tab retains cleanup authorization after another tab clears shared logout state", () => {

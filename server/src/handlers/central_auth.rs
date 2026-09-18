@@ -112,7 +112,7 @@ impl CentralAuth {
                     ("cache-control", "no-store"),
                     ("referrer-policy", "no-referrer"),
                 ],
-                bytes,
+                crate::base_path::decorate_shell(bytes, "/.auth/central/"),
             )
                 .into_response(),
             Err(_) => error(
@@ -129,8 +129,9 @@ impl CentralAuth {
         {
             return None;
         }
+        let dashboard = crate::base_path::service_path("/.dashboard");
         if url.origin() == central.origin()
-            && (url.path() == "/.dashboard" || url.path().starts_with("/.dashboard/"))
+            && (url.path() == dashboard || url.path().starts_with(&format!("{dashboard}/")))
         {
             return Some("/".into());
         }
@@ -230,11 +231,15 @@ pub fn error(status: StatusCode, message: &str) -> Response {
 pub fn browser_error(status: StatusCode, message: &str) -> Response {
     let mut env = minijinja::Environment::new();
     env.set_auto_escape_callback(|_| minijinja::AutoEscape::Html);
-    let template = r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign-in could not be completed</title><style>body{font:1rem/1.5 system-ui,sans-serif;max-width:36rem;margin:12vh auto;padding:0 1.5rem}h1{font-size:1.5rem}</style><main><h1>Sign-in could not be completed</h1><p>{{ message }}</p><p><a href="/.dashboard/login">Try signing in again</a></p></main></html>"#;
+    let login_path = crate::base_path::service_path("/.dashboard/login");
+    let template = r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign-in could not be completed</title><style>body{font:1rem/1.5 system-ui,sans-serif;max-width:36rem;margin:12vh auto;padding:0 1.5rem}h1{font-size:1.5rem}</style><main><h1>Sign-in could not be completed</h1><p>{{ message }}</p><p><a href="{{ login_path | safe }}">Try signing in again</a></p></main></html>"#;
     let html = env
-        .render_str(template, minijinja::context! { message => message })
+        .render_str(
+            template,
+            minijinja::context! { message => message, login_path => login_path },
+        )
         .unwrap_or_else(|_| {
-            "Sign-in could not be completed. Open /.dashboard/login to try again.".into()
+            format!("Sign-in could not be completed. Open {login_path} to try again.")
         });
     (status, Html(html)).into_response()
 }
@@ -1124,7 +1129,11 @@ async fn test_provider(
         id.clone(),
         Attempt {
             expires: now() + 600,
-            destination: format!("{}/.dashboard/authentication", origin(&headers)),
+            destination: format!(
+                "{}{}/.dashboard/authentication",
+                origin(&headers),
+                crate::base_path::service_base()
+            ),
             scope: "/".into(),
             binding: random_secret(),
             central_binding: None,
@@ -1147,7 +1156,7 @@ async fn test_provider(
         (now() + 600, owner, json!({"status":"running"})),
     );
     Json(
-        json!({"id":id,"proof":proof,"url":format!("{}/.auth/central/login?attempt={id}",config.central_origin)}),
+        json!({"id":id,"proof":proof,"url":format!("{}{}/.auth/central/login?attempt={id}",config.central_origin,crate::base_path::service_base())}),
     )
     .into_response()
 }

@@ -1,5 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { initials, loadProfile } from "./profile.ts";
+
+afterEach(() => {
+  // deno-lint-ignore no-explicit-any
+  delete (globalThis as any).__SB_SERVICE_BASE__;
+});
 
 const res = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
@@ -48,6 +53,16 @@ describe("loadProfile", () => {
       return res(401);
     });
     expect(seen).toBe("/.dashboard/api/profile");
+  });
+
+  test("requests the service-base profile path when a base is configured", async () => {
+    (globalThis as any).__SB_SERVICE_BASE__ = "/wiki";
+    let seen = "";
+    await loadProfile(async (url) => {
+      seen = String(url);
+      return res(401);
+    });
+    expect(seen).toBe("/wiki/.dashboard/api/profile");
   });
 });
 
