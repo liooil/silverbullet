@@ -342,6 +342,28 @@ test("expandMarkdown passes pageName to renderHtml", async () => {
   expect(receivedPageName).toEqual("MyPage");
 });
 
+test("expandMarkdown passes the full region source to renderHtml", async () => {
+  const lang = buildExtendedMarkdownLanguage({ LatexBlock: latexBlockSpec });
+  const tree = parse(lang, "$$\nE=mc^2\n$$");
+
+  let receivedCode: string | undefined;
+  await expandMarkdown(stubSpace, "test", tree, stubSle, {
+    ...defaultExpandOpts,
+    syntaxExtensions: {
+      LatexBlock: {
+        ...latexBlockSpec,
+        renderHtml: (_body, _pageName, codeText) => {
+          receivedCode = codeText;
+          return "<div></div>";
+        },
+      },
+    },
+  });
+
+  // Both delimiters included, unlike `body` which starts after the first line
+  expect(receivedCode).toEqual("$$\nE=mc^2\n$$");
+});
+
 test("expandMarkdown handles renderHtml errors gracefully", async () => {
   const lang = buildExtendedMarkdownLanguage({ Custom: customSpec });
   const tree = parse(lang, "Hello <<content>> world");

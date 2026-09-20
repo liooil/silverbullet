@@ -16,8 +16,10 @@ Available keys:
 * `bodyClass`: (optional) CSS class for the body content between markers
 * `endMarkerClass`: (optional) CSS class for the end marker
 * `renderClass`: (optional) CSS class applied to the rendered widget
-* `renderWidget`: (optional) Callback `function(body, pageName)` returning widget content for live editor preview. Previously named `render`, which is still supported for backwards compatibility.
-* `renderHtml`: Callback `function(body, pageName)` returning an HTML string or `HTMLElement` (e.g. via `dom.*`) for use when rendering to HTML.
+* `renderWidget`: (optional) Callback `function(body, pageName, codeText)` returning widget content for live editor preview. Previously named `render`, which is still supported for backwards compatibility.
+* `renderHtml`: Callback `function(body, pageName, codeText)` returning an HTML string or `HTMLElement` (e.g. via `dom.*`) for use when rendering to HTML.
+
+Callback arguments: `body` is the text between the delimiters (it starts **after** the start marker line), `pageName` is the page the region is on, and `codeText` is the **whole region including both delimiters** — use it when the region's first line is content, e.g. the header row of a Markdown table captured as a block syntax.
 
 # Implementation
 ```space-lua

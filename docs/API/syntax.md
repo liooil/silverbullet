@@ -23,8 +23,13 @@ Registers a custom syntax extension. The extension will be active after the next
   * `endMarkerClass`: CSS class for the end marker
 * CSS styling applied when Live Previewing:
   * `renderClass`: CSS class applied to the rendered widget
-* `renderWidget`: Callback `function(body, pageName)` returning [[API/widget|widget]] content for Live Preview.
-* `renderHtml`: Callback `function(body, pageName)` returning an HTML string or `HTMLElement` (e.g. via `dom.*`) for use when rendering to HTML.
+* `renderWidget`: Callback `function(body, pageName, codeText)` returning [[API/widget|widget]] content for Live Preview.
+* `renderHtml`: Callback `function(body, pageName, codeText)` returning an HTML string or `HTMLElement` (e.g. via `dom.*`) for use when rendering to HTML.
+
+# Callback arguments
+* `body` — the text **between** the delimiters: everything after the start marker line, up to (but excluding) the end marker line.
+* `pageName` — name of the page the region appears on.
+* `codeText` — the **whole region, delimiters included**. Needed when a syntax' first line is content rather than a decorative fence: in a block region starting at the first line of a Markdown table, the header row is syntactically the start marker and is therefore absent from `body`; it can be recovered from `codeText`.
 
 # Escaping
 Within the body of an inline syntax extension, backslash (`\`) acts as an escape character. Use `\` before the end marker to include it literally in the body. The render callback receives the **raw** body text with escape sequences intact; the renderer is responsible for unescaping if needed.

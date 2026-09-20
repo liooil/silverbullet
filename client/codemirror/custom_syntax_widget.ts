@@ -20,20 +20,26 @@ export type CustomSyntaxExtension = CustomSyntaxSpec & {
   endMarkerClass?: string;
   // CSS class applied to the rendered widget when cursor is outside the region
   renderClass?: string;
-  // Callback function(body, pageName) returning widget content for live preview
+  // Callback function(body, pageName, codeText) returning widget content for
+  // live preview. `codeText` is the whole region including both markers, so a
+  // syntax whose first line is content (e.g. a table header) can recover it.
   renderWidget?: (
     body: string,
     pageName: string,
+    codeText: string,
   ) => LuaWidgetContent | Promise<LuaWidgetContent>;
   // Deprecated: use renderWidget instead (kept for backwards compatibility)
   render?: (
     body: string,
     pageName: string,
+    codeText: string,
   ) => LuaWidgetContent | Promise<LuaWidgetContent>;
-  // Callback function(body, pageName) returning HTML for markdown-to-HTML rendering
+  // Callback function(body, pageName, codeText) returning HTML for
+  // markdown-to-HTML rendering; `codeText` is the whole region with markers.
   renderHtml?: (
     body: string,
     pageName: string,
+    codeText: string,
   ) => string | HTMLElement | Promise<string | HTMLElement>;
 };
 
@@ -108,7 +114,7 @@ export function customSyntaxPlugin(client: Client) {
                 codeText,
                 callback: async (body, pageName) => {
                   try {
-                    const result = await widgetRenderFn(body, pageName);
+                    const result = await widgetRenderFn(body, pageName, codeText);
                     if (
                       spec.renderClass &&
                       result &&

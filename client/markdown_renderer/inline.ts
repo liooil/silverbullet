@@ -47,6 +47,7 @@ export type CustomSyntaxHtmlRenderer = CustomSyntaxSpec & {
   renderHtml?: (
     body: string,
     pageName: string,
+    codeText: string,
   ) => string | HTMLElement | Promise<string | HTMLElement>;
 };
 
@@ -225,9 +226,13 @@ export async function expandMarkdown(
 
       const bodyNode = findNodeOfType(n, `${spec.name}Body`);
       const bodyText = bodyNode ? renderToText(bodyNode) : "";
+      // The whole region, markers included — lets a syntax whose first line is
+      // content (e.g. a table header) recover it, since `body` starts after the
+      // start marker line.
+      const codeText = renderToText(n);
 
       try {
-        let result = await spec.renderHtml(bodyText, pageName);
+        let result = await spec.renderHtml(bodyText, pageName, codeText);
         if (typeof result !== "string" && "outerHTML" in result) {
           result = result.outerHTML;
         }
