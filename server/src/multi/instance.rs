@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use silverbullet_server_common::space::{
-    DiskSpacePrimitives, FallthroughSpacePrimitives, ReadOnlySpacePrimitives,
+    DiskSpacePrimitives, FallthroughSpacePrimitives, ReadOnlyDirSpacePrimitives,
+    ReadOnlySpacePrimitives,
 };
 use silverbullet_server_common::{BootConfig, FileMeta, SpaceError, SpacePrimitives};
 
@@ -410,10 +411,43 @@ fn try_build_state(
     } else {
         disk
     };
-    let space: Box<dyn SpacePrimitives> = Box::new(FallthroughSpacePrimitives::new(
-        disk,
-        (deps.assets.base_fs)(),
-    ));
+    // Layers beneath the space's own files: each `SB_SPACE_OVERLAY` directory in
+    // the order given (leftmost wins), then the compiled-in base_fs. Reads walk
+    // the chain, and `FallthroughSpacePrimitives` refuses a write or delete for a
+    // path that exists only below the disk layer — so every overlay is read-only
+    // without a separate wrapper, and a real file on disk still wins.
+    let overlays: Vec<(String, ReadOnlyDirSpacePrimitives)> = std::env::var("SB_SPACE_OVERLAY")
+        .unwrap_or_default()
+        .split(':')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .filter_map(|dir| match ReadOnlyDirSpacePrimitives::new(dir) {
+            Ok(layer) => Some((dir.to_string(), layer)),
+            // A missing or unreadable overlay must not keep the server from
+            // booting: the layers that did load still serve.
+            Err(e) => {
+                tracing::warn!("SB_SPACE_OVERLAY: skipping {dir}: {e}");
+                None
+            }
+        })
+        .collect();
+    if !overlays.is_empty() {
+        tracing::info!(
+            "SB_SPACE_OVERLAY: {} read-only layer(s) above base_fs, first wins: {}",
+            overlays.len(),
+            overlays
+                .iter()
+                .map(|(dir, _)| dir.as_str())
+                .collect::<Vec<_>>()
+                .join(" > ")
+        );
+    }
+    let mut below: Box<dyn SpacePrimitives> = (deps.assets.base_fs)();
+    for (_, layer) in overlays.into_iter().rev() {
+        below = Box::new(FallthroughSpacePrimitives::new(Box::new(layer), below));
+    }
+    let space: Box<dyn SpacePrimitives> =
+        Box::new(FallthroughSpacePrimitives::new(disk, below));
 
     // Authentication establishes identity. Account-managed servers share that
     // identity across every prefix; each space still grades it against its
